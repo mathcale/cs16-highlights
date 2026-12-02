@@ -1,0 +1,9 @@
+bin/
+build/
+**/tmp/
+coverage.*
+*.prof
+*.test
+.env
+frontend/node_modules/
+frontend/dist/
