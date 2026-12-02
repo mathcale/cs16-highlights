@@ -6,7 +6,7 @@ Three layers, each with one direction of dependency:
 
 1. **Library** (`pkg/goldsrc/...`): a reusable, dependency-free GoldSrc demo decoder. It knows the
    file format and the network protocol, nothing about highlights, players of interest or the
-   app. It never imports `internal/...` (enforced by `internal/architecture`).
+   app. It never imports `internal/...`.
 2. **Core** (`internal/core/...`): framework and cross-cutting concerns with no business
    knowledge (errors, logging, config). Core never imports a module.
 3. **Modules** (`internal/modules/<name>`): vertical slices that each follow Clean Architecture
@@ -26,7 +26,6 @@ internal/core/                 apperror, logger
 internal/modules/match/        Builds a Match (players, rounds, kills, timeline) from a demo
 internal/modules/library/      Finds demos on disk, reads metadata, filters junk
 internal/modules/highlight/    Rules that score highlights from a Match
-internal/architecture/         Architecture test (go test only)
 ```
 
 Module dependencies form a DAG: `highlight -> match`, `library -> match` (for metadata types
