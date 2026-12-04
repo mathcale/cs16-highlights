@@ -1,0 +1,239 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { clock, clockFine } from "../format";
+import { previewEngine, type PlayState } from "../preview/engine";
+import { debugLog } from "../preview/log";
+import { seekPending, seekPreview } from "../preview/seeker";
+import { PreviewError } from "../preview/support";
+import { setCursor, useStore } from "../store";
+
+type Phase =
+  | { name: "loading"; message: string }
+  | { name: "ready" }
+  | { name: "error"; message: string; kind: PreviewError["kind"] };
+
+const POLL_MS = 100;
+const RESIZE_DEBOUNCE_MS = 150;
+const KEY_SEEK_SECONDS = 5;
+
+export function Preview({ duration }: { duration: number }) {
+  const path = useStore((s) => s.selectedPath);
+  const seek = useStore((s) => s.seek);
+  const cursor = useStore((s) => s.cursor);
+  const seeking = useStore((s) => s.seeking);
+
+  const [phase, setPhase] = useState<Phase>({ name: "loading", message: "Starting" });
+  const [play, setPlay] = useState<PlayState | null>(null);
+  const [scrub, setScrub] = useState<number | null>(null);
+  const [attempt, setAttempt] = useState(0);
+
+  const hostRef = useRef<HTMLDivElement>(null);
+  const pendingSeek = useRef<number | null>(null);
+  const handledSeek = useRef(seek.n);
+  const dragging = useRef(false);
+
+  // The engine owns its canvas; this panel only hosts it while mounted.
+  useEffect(() => {
+    const host = hostRef.current;
+    if (!host) return;
+    const canvas = previewEngine.canvas;
+    host.prepend(canvas);
+    return () => {
+      previewEngine.pause();
+      canvas.remove();
+    };
+  }, []);
+
+  useEffect(() => {
+    const host = hostRef.current;
+    if (!host) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const apply = () => {
+      const r = host.getBoundingClientRect();
+      previewEngine.resize(r.width, r.height);
+    };
+    const ro = new ResizeObserver(() => {
+      clearTimeout(timer);
+      timer = setTimeout(apply, RESIZE_DEBOUNCE_MS);
+    });
+    ro.observe(host);
+    return () => {
+      clearTimeout(timer);
+      ro.disconnect();
+    };
+  }, [phase.name]);
+
+  useEffect(() => {
+    if (!path) return;
+    if (previewEngine.path === path && previewEngine.state()?.playing) {
+      setPhase({ name: "ready" });
+      return;
+    }
+    let alive = true;
+    setPhase({ name: "loading", message: "Starting" });
+    setPlay(null);
+    previewEngine
+      .load({
+        path,
+        onProgress: (message) => alive && setPhase({ name: "loading", message }),
+      })
+      .then(() => {
+        if (!alive) return;
+        setPhase({ name: "ready" });
+        const target = pendingSeek.current;
+        pendingSeek.current = null;
+        if (target !== null) seekPreview(target);
+      })
+      .catch((err: unknown) => {
+        if (!alive || (err instanceof PreviewError && err.message === "cancelled")) return;
+        debugLog("preview load failed", err);
+        setPhase({
+          name: "error",
+          message: err instanceof Error ? err.message : String(err),
+          kind: err instanceof PreviewError ? err.kind : "engine",
+        });
+      });
+    return () => {
+      alive = false;
+    };
+  }, [path, attempt]);
+
+  useEffect(() => {
+    if (seek.n === handledSeek.current) return;
+    handledSeek.current = seek.n;
+    if (phase.name === "ready") seekPreview(seek.time);
+    else pendingSeek.current = seek.time;
+  }, [seek, phase.name]);
+
+  useEffect(() => {
+    if (phase.name !== "ready") return;
+    const id = setInterval(() => {
+      const s = previewEngine.state();
+      if (!s) return;
+      setPlay(s);
+      if (!dragging.current && !s.paused && !seekPending()) setCursor(s.time);
+    }, POLL_MS);
+    return () => clearInterval(id);
+  }, [phase.name]);
+
+  const length = play && play.length > 0 ? play.length : duration;
+  const shown = scrub ?? (play && play.paused === false && !seeking ? play.time : cursor);
+  const playing = play !== null && !play.paused && !play.ended;
+
+  const commit = useCallback((t: number) => {
+    seekPreview(t);
+    setCursor(t);
+    setScrub(null);
+    dragging.current = false;
+  }, []);
+
+  const ready = phase.name === "ready";
+
+  const toggle = useCallback(() => {
+    const s = previewEngine.state();
+    if (s && !s.paused && !s.ended) previewEngine.pause();
+    else previewEngine.play();
+  }, []);
+
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    if (!ready || e.altKey || e.ctrlKey || e.metaKey) return;
+    if (e.key === " ") {
+      // A focused button already turns Space into a click.
+      if (e.target instanceof HTMLButtonElement) return;
+      e.preventDefault();
+      toggle();
+    } else if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+      e.preventDefault();
+      const dir = e.key === "ArrowLeft" ? -1 : 1;
+      const s = previewEngine.state();
+      const base = s && !s.paused ? s.time : cursor;
+      commit(Math.min(Math.max(0, base + dir * KEY_SEEK_SECONDS), length));
+    }
+  };
+
+  return (
+    <section
+      className="preview-wrap"
+      aria-label="Preview"
+      tabIndex={0}
+      onKeyDown={onKeyDown}
+    >
+      <div
+        className="preview"
+        ref={hostRef}
+        onClick={(e) => {
+          if (ready && e.target instanceof HTMLCanvasElement) toggle();
+        }}
+      >
+        {phase.name === "loading" && (
+          <div className="preview-body" role="status">
+            <p className="preview-title">Loading preview</p>
+            <p className="preview-sub">{phase.message}</p>
+          </div>
+        )}
+        {ready && seeking && (
+          <div className="preview-seeking" role="status">
+            Seeking...
+          </div>
+        )}
+        {phase.name === "error" && (
+          <div className="preview-body" role="alert">
+            <p className="preview-title">The preview could not start</p>
+            <p className="preview-sub preview-error">{phase.message}</p>
+            <button
+              type="button"
+              className="btn"
+              onClick={() => (phase.kind === "engine" ? location.reload() : setAttempt((a) => a + 1))}
+            >
+              {phase.kind === "engine" ? "Reload app" : "Try again"}
+            </button>
+          </div>
+        )}
+      </div>
+      <div className="controlbar">
+        <button
+          type="button"
+          className="btn btn-icon"
+          aria-label={playing ? "Pause" : "Play"}
+          data-tip={playing ? "Pause (Space)" : "Play (Space)"}
+          disabled={!ready}
+          onClick={toggle}
+        >
+          {playing ? (
+            <svg viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M5 3v10M11 3v10" />
+            </svg>
+          ) : (
+            <svg viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M5 3l8 5-8 5z" />
+            </svg>
+          )}
+        </button>
+        <input
+          type="range"
+          className="preview-seek"
+          aria-label="Seek"
+          disabled={!ready}
+          min={0}
+          max={Math.max(length, 0.1)}
+          step={0.1}
+          value={Math.min(shown, length)}
+          aria-valuetext={clock(shown)}
+          style={{ "--fill": `${Math.min(100, (shown / Math.max(length, 0.1)) * 100)}%` } as React.CSSProperties}
+          onPointerDown={() => (dragging.current = true)}
+          onPointerUp={(e) => commit(Number(e.currentTarget.value))}
+          onKeyDown={(e) => {
+            if (e.key === "ArrowLeft" || e.key === "ArrowRight") e.preventDefault();
+          }}
+          onChange={(e) => {
+            const t = Number(e.currentTarget.value);
+            if (dragging.current) setScrub(t);
+            else commit(t);
+          }}
+        />
+        <p className="readout" aria-live="off">
+          <span>{clockFine(shown)}</span> / {clock(length)}
+        </p>
+      </div>
+    </section>
+  );
+}

@@ -1,9 +1,18 @@
-.PHONY: build test test-demos bench lint lint-fix fmt
+.PHONY: build docker-render-image app-dev app-build test test-demos bench lint lint-fix fmt
 
 CS16_DEMO_DIR ?= $(HOME)/.local/share/Steam/steamapps/common/Half-Life/cstrike
 
 build:
 	@go build -trimpath -o ./bin/cs16hl ./cmd/cs16hl
+
+docker-render-image:
+	@docker build -t cs16hl-render .
+
+app-dev:
+	@wails3 dev -config ./build/config.yml
+
+app-build:
+	@wails3 build
 
 test:
 	@go test ./...

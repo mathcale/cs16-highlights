@@ -1,9 +1,12 @@
 bin/
-build/
 **/tmp/
 coverage.*
 *.prof
 *.test
 .env
 frontend/node_modules/
-frontend/dist/
+frontend/dist/*
+!frontend/dist/.gitkeep
+.task/
+build/linux/*.desktop
+build/linux/appimage/
