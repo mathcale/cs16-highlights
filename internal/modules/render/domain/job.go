@@ -5,6 +5,9 @@ package domain
 import (
 	"fmt"
 	"math"
+	"path/filepath"
+	"slices"
+	"strings"
 	"time"
 )
 
@@ -67,13 +70,65 @@ type Output struct {
 	FPS    int
 }
 
+const (
+	DefaultMusicVolume = 0.35
+	DefaultGameVolume  = 1.0
+)
+
+// MusicExtensions are the audio files ffmpeg can read that a job accepts as music.
+var MusicExtensions = []string{".mp3", ".ogg", ".flac", ".wav", ".m4a", ".opus"}
+
+// Music is a background track mixed under the game audio. It loops when shorter than the
+// video and is cut when longer. Volume is 0 to 1, zero meaning DefaultMusicVolume; StartOffset
+// skips that much of the track first.
+type Music struct {
+	Path        string
+	Volume      float64
+	StartOffset time.Duration
+}
+
+// Gain is the volume to apply, with the default filled in.
+func (m Music) Gain() float64 {
+	if m.Volume == 0 {
+		return DefaultMusicVolume
+	}
+	return m.Volume
+}
+
+func (m Music) validate() error {
+	switch {
+	case m.Path == "":
+		return fmt.Errorf("%w: empty path", ErrInvalidMusic)
+	case !slices.Contains(MusicExtensions, strings.ToLower(filepath.Ext(m.Path))):
+		return fmt.Errorf("%w: %q is not one of %s", ErrInvalidMusic, filepath.Ext(m.Path),
+			strings.Join(MusicExtensions, ", "))
+	case m.Volume < 0 || m.Volume > 1:
+		return fmt.Errorf("%w: volume %g outside 0-1", ErrInvalidMusic, m.Volume)
+	case m.StartOffset < 0:
+		return fmt.Errorf("%w: negative start offset %s", ErrInvalidMusic, m.StartOffset)
+	}
+	return nil
+}
+
 // Job renders Clips of Demo into one video. Transitions has one entry between each pair of
-// neighbouring clips; empty means hard cuts.
+// neighbouring clips; empty means hard cuts. GameVolume is 0 to 1, zero meaning
+// DefaultGameVolume (a muted game is not expressible, ask for a tiny volume instead). Music is
+// optional.
 type Job struct {
 	Demo        string
 	Clips       []Clip
 	Transitions []Transition
 	Output      Output
+	GameVolume  float64
+	Music       *Music
+}
+
+// GameGain is the volume of the game audio, with the default filled in.
+func (j Job) GameGain() float64 {
+	if j.GameVolume == 0 {
+		return DefaultGameVolume
+	}
+	return j.GameVolume
 }
 
 // Between returns the transition after clip i (none when the job names no transitions).
@@ -113,6 +168,14 @@ func (j Job) Validate() error {
 	}
 	if err := j.validateTransitions(); err != nil {
 		return err
+	}
+	if j.GameVolume < 0 || j.GameVolume > 1 {
+		return fmt.Errorf("%w: game volume %g outside 0-1", ErrInvalidJob, j.GameVolume)
+	}
+	if j.Music != nil {
+		if err := j.Music.validate(); err != nil {
+			return err
+		}
 	}
 	return j.Output.validate()
 }

@@ -39,6 +39,8 @@ const DEFAULT_TRANSITION_SECONDS = 0.5;
 const MANUAL_CLIP_SECONDS = 10;
 const MIN_CLIP_SECONDS = 0.5;
 const SAVE_DELAY_MS = 600;
+const DEFAULT_MUSIC_VOLUME = 0.35;
+const MUSIC_SAVE_DELAY_MS = 400;
 
 export type AnalysisState =
   | { status: "idle" }
@@ -48,13 +50,26 @@ export type AnalysisState =
 
 export type SaveStatus = "idle" | "saving" | "saved" | "error";
 
-export type RenderState =
-  | { status: "idle" }
-  | { status: "starting" }
-  | { status: "running"; jobID: string; progress: RenderProgress | null; cancelling: boolean }
-  | { status: "done"; path: string }
-  | { status: "cancelled" }
-  | { status: "error"; message: string };
+export type JobState = "queued" | "rendering" | "done" | "failed" | "cancelled";
+
+// One render of the queue. Demo is the file name, Output the mp4 path.
+export type RenderJob = {
+  id: string;
+  demo: string;
+  map: string;
+  output: string;
+  clips: number;
+  state: JobState;
+  progress: RenderProgress | null;
+  message: string;
+  cancelling: boolean;
+};
+
+// Starting is the time between pressing Render and the job being queued (the save dialog).
+// Notice is the last thing that went wrong outside a job (the dialog, a bad request).
+export type RenderUi = { starting: boolean; notice: string };
+
+export type Music = { path: string; volume: number };
 
 type State = {
   dir: string;
@@ -74,7 +89,9 @@ type State = {
   zoom: number;
   preset: string;
   seeking: boolean;
-  render: RenderState;
+  render: RenderUi;
+  queue: RenderJob[];
+  music: Music;
 };
 
 let state: State = {
@@ -95,7 +112,9 @@ let state: State = {
   zoom: 1,
   preset: PRESETS[0].id,
   seeking: false,
-  render: { status: "idle" },
+  render: { starting: false, notice: "" },
+  queue: [],
+  music: { path: "", volume: DEFAULT_MUSIC_VOLUME },
 };
 
 const listeners = new Set<() => void>();
@@ -126,6 +145,7 @@ function message(err: unknown): string {
 
 export async function init() {
   installRenderEvents();
+  void loadMusic();
   const dir = await LibraryService.DefaultDir();
   set({ dir });
   await scan(dir);
@@ -350,58 +370,132 @@ export function currentMap(): string {
   return matches[Math.min(state.matchIndex, matches.length - 1)]?.map ?? "";
 }
 
-export const isRendering = (r: RenderState) => r.status === "starting" || r.status === "running";
+export const isActive = (j: RenderJob) => j.state === "queued" || j.state === "rendering";
 
-// Starts a render of the clip list. Without an output path the native save dialog asks for one;
-// an explicit path skips it (used to drive the app without a person at the dialog).
+// Music
+
+async function loadMusic() {
+  try {
+    const saved = await RenderService.LoadSettings();
+    set({ music: { path: saved.musicPath, volume: saved.musicVolume || DEFAULT_MUSIC_VOLUME } });
+  } catch {
+    // The defaults stand: remembering the music is a convenience.
+  }
+}
+
+let musicSaveTimer: number | undefined;
+
+function saveMusic() {
+  window.clearTimeout(musicSaveTimer);
+  musicSaveTimer = window.setTimeout(() => {
+    const { path, volume } = state.music;
+    RenderService.SaveSettings({ musicPath: path, musicVolume: volume }).catch(() => {});
+  }, MUSIC_SAVE_DELAY_MS);
+}
+
+export async function chooseMusic() {
+  try {
+    const path = await RenderService.ChooseMusic();
+    if (!path) return;
+    set({ music: { ...state.music, path }, render: { ...state.render, notice: "" } });
+    saveMusic();
+  } catch (err) {
+    set({ render: { ...state.render, notice: message(err) } });
+  }
+}
+
+export function clearMusic() {
+  set({ music: { ...state.music, path: "" } });
+  saveMusic();
+}
+
+export function setMusicVolume(volume: number) {
+  set({ music: { ...state.music, volume } });
+  saveMusic();
+}
+
+// Queue
+
+function setRender(patch: Partial<RenderUi>) {
+  set({ render: { ...state.render, ...patch } });
+}
+
+// Queues a render of the clip list. Without an output path the native save dialog asks for one;
+// an explicit path skips it (used to drive the app without a person at the dialog). Several
+// renders can wait at once, of any demo: the backend runs them one at a time.
 export async function startRender(output?: string) {
-  const { selectedPath, clips, preset } = state;
-  if (!selectedPath || clips.length === 0 || isRendering(state.render)) return;
-  set({ render: { status: "starting" } });
+  const { selectedPath, clips, preset, music } = state;
+  if (!selectedPath || clips.length === 0 || state.render.starting) return;
+  setRender({ starting: true, notice: "" });
   try {
     const map = currentMap();
     const path = output ?? (await RenderService.ChooseOutput(map));
     if (!path) {
-      set({ render: { status: "idle" } });
+      setRender({ starting: false });
       return;
     }
-    const jobID = await RenderService.Start({ demo: selectedPath, map, clips, preset, output: path });
-    if (getState().render.status === "starting") {
-      set({ render: { status: "running", jobID, progress: null, cancelling: false } });
-    }
+    const id = await RenderService.Start({
+      demo: selectedPath,
+      map,
+      clips,
+      preset,
+      output: path,
+      musicPath: music.path,
+      musicVolume: music.volume,
+      gameVolume: 0,
+    });
+    addJob({
+      id,
+      demo: selectedPath.split("/").pop() ?? selectedPath,
+      map,
+      output: path,
+      clips: clips.length,
+      state: "queued",
+      progress: null,
+      message: "",
+      cancelling: false,
+    });
+    setRender({ starting: false });
   } catch (err) {
-    set({ render: { status: "error", message: message(err) } });
+    setRender({ starting: false, notice: message(err) });
   }
 }
 
-export function cancelRender() {
-  const r = state.render;
-  if (r.status !== "running" || r.cancelling) return;
-  set({ render: { ...r, cancelling: true } });
-  void RenderService.Cancel(r.jobID);
+// Events can arrive before Start has returned the job id; their effect is kept and applied
+// when the job is added.
+const early = new Map<string, Partial<RenderJob>>();
+
+function addJob(job: RenderJob) {
+  const pending = early.get(job.id);
+  early.delete(job.id);
+  set({ queue: [...state.queue, { ...job, ...pending }] });
 }
 
-export const dismissRender = () => {
-  if (!isRendering(state.render)) set({ render: { status: "idle" } });
-};
-
-export function openRenderFolder() {
-  const r = state.render;
-  if (r.status !== "done") return;
-  RenderService.OpenFolder(r.path).catch((err: unknown) =>
-    set({ render: { status: "error", message: message(err) } }),
-  );
-}
-
-// Events can arrive before Start has returned its job id, so a render that is still starting
-// adopts the id of the first event it sees; only one render runs from this UI at a time.
-function ownsJob(jobID: string): boolean {
-  const r = state.render;
-  if (r.status === "starting") {
-    set({ render: { status: "running", jobID, progress: null, cancelling: false } });
-    return true;
+function patchJob(id: string, patch: Partial<RenderJob>) {
+  if (!state.queue.some((j) => j.id === id)) {
+    early.set(id, { ...early.get(id), ...patch });
+    return;
   }
-  return r.status === "running" && r.jobID === jobID;
+  set({ queue: state.queue.map((j) => (j.id === id ? { ...j, ...patch } : j)) });
+}
+
+export function cancelJob(id: string) {
+  const job = state.queue.find((j) => j.id === id);
+  if (!job || !isActive(job) || job.cancelling) return;
+  patchJob(id, { cancelling: true });
+  void RenderService.Cancel(id);
+}
+
+export function clearFinished() {
+  set({ queue: state.queue.filter(isActive) });
+}
+
+export function dismissNotice() {
+  setRender({ notice: "" });
+}
+
+export function openRenderFolder(path: string) {
+  RenderService.OpenFolder(path).catch((err: unknown) => setRender({ notice: message(err) }));
 }
 
 let renderEventsInstalled = false;
@@ -411,20 +505,21 @@ function installRenderEvents() {
   renderEventsInstalled = true;
   Events.On("render:progress", (e) => {
     const p = e.data as RenderProgress;
-    if (!ownsJob(p.jobID)) return;
-    const r = state.render;
-    if (r.status === "running") set({ render: { ...r, progress: p } });
+    patchJob(p.jobID, {
+      state: p.stage === "queued" ? "queued" : "rendering",
+      progress: p,
+    });
   });
   Events.On("render:done", (e) => {
     const d = e.data as { jobID: string; path: string };
-    if (ownsJob(d.jobID)) set({ render: { status: "done", path: d.path } });
+    patchJob(d.jobID, { state: "done", output: d.path, cancelling: false });
   });
   Events.On("render:error", (e) => {
     const d = e.data as { jobID: string; message: string };
-    if (ownsJob(d.jobID)) set({ render: { status: "error", message: d.message } });
+    patchJob(d.jobID, { state: "failed", message: d.message, cancelling: false });
   });
   Events.On("render:cancelled", (e) => {
     const d = e.data as { jobID: string };
-    if (ownsJob(d.jobID)) set({ render: { status: "cancelled" } });
+    patchJob(d.jobID, { state: "cancelled", cancelling: false });
   });
 }

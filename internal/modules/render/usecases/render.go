@@ -44,6 +44,9 @@ func (uc *RenderUseCase) Execute(ctx context.Context, in RenderInput) error {
 	if err := job.Validate(); err != nil {
 		return apperror.New(err, apperror.KindInvalid, "render")
 	}
+	if err := checkMusicFile(job.Music); err != nil {
+		return apperror.New(err, apperror.KindInvalid, "render")
+	}
 	report := in.OnProgress
 	if report == nil {
 		report = func(domain.Progress) {}
@@ -70,6 +73,8 @@ func (uc *RenderUseCase) Execute(ctx context.Context, in RenderInput) error {
 		Segments:    segments,
 		Transitions: job.Transitions,
 		Output:      job.Output,
+		GameVolume:  job.GameGain(),
+		Music:       job.Music,
 		Dest:        joined,
 	})
 	if err != nil {
@@ -82,22 +87,47 @@ func (uc *RenderUseCase) Execute(ctx context.Context, in RenderInput) error {
 	return nil
 }
 
+// checkMusicFile is the I/O half of the music validation: the domain checks the name, this
+// checks that the file is there.
+func checkMusicFile(m *domain.Music) error {
+	if m == nil {
+		return nil
+	}
+	info, err := os.Stat(m.Path)
+	switch {
+	case err != nil:
+		return fmt.Errorf("%w: %w", domain.ErrInvalidMusic, err)
+	case info.IsDir():
+		return fmt.Errorf("%w: %s is a folder", domain.ErrInvalidMusic, m.Path)
+	}
+	return nil
+}
+
+// captureAll opens one capture session for the job, so the browser and the engine boot once,
+// and records the clips in it in the job's order.
 func (uc *RenderUseCase) captureAll(
 	ctx context.Context, job domain.Job, work string, report func(domain.Progress),
 ) ([]port.Segment, error) {
+	report(domain.Progress{Stage: domain.StageCapture, Clip: 1, Clips: len(job.Clips)})
+	session, err := uc.capturer.Open(ctx, port.SessionRequest{Demo: job.Demo, Output: job.Output})
+	if err != nil {
+		return nil, failure(ctx, err, "open capture session")
+	}
+	defer session.Close()
+
 	segments := make([]port.Segment, 0, len(job.Clips))
 	for i, clip := range job.Clips {
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
 		n := i + 1
-		report(domain.Progress{Stage: domain.StageCapture, Clip: n, Clips: len(job.Clips)})
+		if n > 1 {
+			report(domain.Progress{Stage: domain.StageCapture, Clip: n, Clips: len(job.Clips)})
+		}
 		dest := filepath.Join(work, fmt.Sprintf("clip-%03d.mp4", n))
-		err := uc.capturer.Capture(ctx, port.CaptureRequest{
-			Demo:   job.Demo,
-			Clip:   clip,
-			Output: job.Output,
-			Dest:   dest,
+		err := session.Capture(ctx, port.CaptureRequest{
+			Clip: clip,
+			Dest: dest,
 			OnFrame: func(frame, frames int) {
 				report(domain.Progress{
 					Stage: domain.StageCapture, Clip: n, Clips: len(job.Clips),

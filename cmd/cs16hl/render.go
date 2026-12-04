@@ -36,6 +36,9 @@ type renderOptions struct {
 	fps        int
 	gpu        string
 	hlRoot     string
+	music      string
+	musicVol   float64
+	gameVol    float64
 }
 
 func runRender(ctx context.Context, args []string, stdout, stderr io.Writer) int {
@@ -54,6 +57,12 @@ func runRender(ctx context.Context, args []string, stdout, stderr io.Writer) int
 	flags.IntVar(&opts.fps, "fps", 60, "frames per second")
 	flags.StringVar(&opts.gpu, "gpu", string(domain.GPUAuto), "auto, gles, vulkan or swiftshader")
 	flags.StringVar(&opts.hlRoot, "hl-root", defaultGameDir(), "Half-Life install folder")
+	flags.StringVar(&opts.music, "music", "",
+		"background music file ("+strings.Join(domain.MusicExtensions, ", ")+")")
+	flags.Float64Var(&opts.musicVol, "music-volume", domain.DefaultMusicVolume,
+		"music volume, 0 to 1")
+	flags.Float64Var(&opts.gameVol, "game-volume", domain.DefaultGameVolume,
+		"game audio volume, 0 to 1")
 	positional, err := parseInterspersed(flags, args)
 	if err != nil {
 		if errors.Is(err, flag.ErrHelp) {
@@ -106,6 +115,15 @@ func (o renderOptions) validate() error {
 	if !domain.TransitionKind(o.transition).Valid() {
 		return fmt.Errorf("unknown transition %q", o.transition)
 	}
+	if o.gameVol < 0 || o.gameVol > 1 {
+		return fmt.Errorf("-game-volume %g is outside 0-1", o.gameVol)
+	}
+	if o.music == "" {
+		return nil
+	}
+	if o.musicVol <= 0 || o.musicVol > 1 {
+		return fmt.Errorf("-music-volume %g is outside 0-1", o.musicVol)
+	}
 	return nil
 }
 
@@ -127,6 +145,14 @@ func (o renderOptions) job(ctx context.Context, demo string) (domain.Job, error)
 		Output: domain.Output{
 			Path: o.out, Width: width, Height: height, FPS: o.fps,
 		},
+	}
+	job.GameVolume = o.gameVol
+	if o.music != "" {
+		path, err := filepath.Abs(o.music)
+		if err != nil {
+			return domain.Job{}, err
+		}
+		job.Music = &domain.Music{Path: path, Volume: o.musicVol}
 	}
 	kind := domain.TransitionKind(o.transition)
 	if kind != domain.TransitionNone {

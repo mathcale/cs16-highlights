@@ -21,6 +21,7 @@ import (
 type RenderSuite struct {
 	suite.Suite
 	capturer *mocks.ClipCapturer
+	session  *mocks.CaptureSession
 	composer *mocks.Composer
 	uc       *RenderUseCase
 	dir      string
@@ -32,6 +33,9 @@ func TestRenderSuite(t *testing.T) { suite.Run(t, new(RenderSuite)) }
 
 func (s *RenderSuite) SetupTest() {
 	s.capturer = new(mocks.ClipCapturer)
+	s.session = new(mocks.CaptureSession)
+	s.session.On("Close").Return().Maybe()
+	s.capturer.On("Open", mock.Anything, mock.Anything).Return(s.session, nil).Maybe()
 	s.composer = new(mocks.Composer)
 	s.uc = NewRenderUseCase(s.capturer, s.composer)
 	s.dir = s.T().TempDir()
@@ -66,7 +70,7 @@ func (s *RenderSuite) leftovers() []string {
 func (s *RenderSuite) TestRendersClipsInOrderAndJoinsThem() {
 	s.Run("should capture each clip in order, join them and write the output", func() {
 		var dests []string
-		s.capturer.On("Capture", mock.Anything, mock.Anything).
+		s.session.On("Capture", mock.Anything, mock.Anything).
 			Run(func(args mock.Arguments) {
 				s.writeDest(args)
 				req, _ := args.Get(1).(port.CaptureRequest)
@@ -82,11 +86,11 @@ func (s *RenderSuite) TestRendersClipsInOrderAndJoinsThem() {
 
 		s.Require().NoError(err)
 		s.Require().Len(dests, 2)
-		s.capturer.AssertCalled(s.T(), "Capture", mock.Anything, mock.MatchedBy(
+		s.session.AssertCalled(s.T(), "Capture", mock.Anything, mock.MatchedBy(
 			func(r port.CaptureRequest) bool {
-				return r.Demo == "/d.dem" && r.Clip == s.job.Clips[0] && r.Dest == dests[0]
+				return r.Clip == s.job.Clips[0] && r.Dest == dests[0]
 			}))
-		s.capturer.AssertCalled(s.T(), "Capture", mock.Anything, mock.MatchedBy(
+		s.session.AssertCalled(s.T(), "Capture", mock.Anything, mock.MatchedBy(
 			func(r port.CaptureRequest) bool { return r.Clip == s.job.Clips[1] && r.Dest == dests[1] }))
 		s.composer.AssertCalled(s.T(), "Compose", mock.Anything, mock.MatchedBy(
 			func(r port.ComposeRequest) bool {
@@ -103,7 +107,7 @@ func (s *RenderSuite) TestRendersClipsInOrderAndJoinsThem() {
 
 func (s *RenderSuite) TestReportsProgress() {
 	s.Run("should report capture frames per clip, then join and done", func() {
-		s.capturer.On("Capture", mock.Anything, mock.Anything).
+		s.session.On("Capture", mock.Anything, mock.Anything).
 			Run(func(args mock.Arguments) {
 				s.writeDest(args)
 				req, _ := args.Get(1).(port.CaptureRequest)
@@ -137,7 +141,7 @@ func (s *RenderSuite) TestReportsProgress() {
 
 func (s *RenderSuite) TestRemovesTemporaryFiles() {
 	s.Run("should leave only the output after a successful render", func() {
-		s.capturer.On("Capture", mock.Anything, mock.Anything).
+		s.session.On("Capture", mock.Anything, mock.Anything).
 			Run(s.writeDest).Return(nil).Twice()
 		s.composer.On("Compose", mock.Anything, mock.Anything).
 			Run(func(args mock.Arguments) {
@@ -151,7 +155,7 @@ func (s *RenderSuite) TestRemovesTemporaryFiles() {
 	})
 	s.Run("should remove the clips when joining fails", func() {
 		s.SetupTest()
-		s.capturer.On("Capture", mock.Anything, mock.Anything).
+		s.session.On("Capture", mock.Anything, mock.Anything).
 			Run(s.writeDest).Return(nil).Twice()
 		s.composer.On("Compose", mock.Anything, mock.Anything).Return(errors.New("boom")).Once()
 
@@ -166,7 +170,7 @@ func (s *RenderSuite) TestRemovesTemporaryFiles() {
 func (s *RenderSuite) TestWorkDir() {
 	s.Run("should keep every intermediate in one temp dir away from the output", func() {
 		var dests []string
-		s.capturer.On("Capture", mock.Anything, mock.Anything).
+		s.session.On("Capture", mock.Anything, mock.Anything).
 			Run(func(args mock.Arguments) {
 				s.writeDest(args)
 				req, _ := args.Get(1).(port.CaptureRequest)
@@ -221,9 +225,9 @@ func (s *RenderSuite) TestMoveFile() {
 
 func (s *RenderSuite) TestCaptureFailure() {
 	s.Run("should stop at the failing clip and clean up", func() {
-		s.capturer.On("Capture", mock.Anything, mock.Anything).
+		s.session.On("Capture", mock.Anything, mock.Anything).
 			Run(s.writeDest).Return(nil).Once()
-		s.capturer.On("Capture", mock.Anything, mock.Anything).
+		s.session.On("Capture", mock.Anything, mock.Anything).
 			Return(errors.New("chromium died")).Once()
 
 		err := s.uc.Execute(context.Background(), RenderInput{Job: s.job})
@@ -235,6 +239,70 @@ func (s *RenderSuite) TestCaptureFailure() {
 	})
 }
 
+func (s *RenderSuite) TestSession() {
+	s.Run("should open one session for the job and close it once", func() {
+		s.SetupTest()
+		s.session.On("Capture", mock.Anything, mock.Anything).Run(s.writeDest).Return(nil).Twice()
+		s.composer.On("Compose", mock.Anything, mock.Anything).
+			Run(func(args mock.Arguments) {
+				req, _ := args.Get(1).(port.ComposeRequest)
+				s.Require().NoError(os.WriteFile(req.Dest, []byte("j"), 0o600))
+			}).Return(nil).Once()
+
+		s.Require().NoError(s.uc.Execute(context.Background(), RenderInput{Job: s.job}))
+
+		s.capturer.AssertNumberOfCalls(s.T(), "Open", 1)
+		s.capturer.AssertCalled(s.T(), "Open", mock.Anything,
+			port.SessionRequest{Demo: s.job.Demo, Output: s.job.Output})
+		s.session.AssertNumberOfCalls(s.T(), "Close", 1)
+	})
+	s.Run("should capture the clips in the job's order even when one goes back in time", func() {
+		s.SetupTest()
+		s.job.Clips = []domain.Clip{
+			{Start: 50 * time.Second, End: 53 * time.Second},
+			{Start: 10 * time.Second, End: 13 * time.Second},
+		}
+		var starts []time.Duration
+		s.session.On("Capture", mock.Anything, mock.Anything).
+			Run(func(args mock.Arguments) {
+				s.writeDest(args)
+				req, _ := args.Get(1).(port.CaptureRequest)
+				starts = append(starts, req.Clip.Start)
+			}).Return(nil).Twice()
+		s.composer.On("Compose", mock.Anything, mock.Anything).
+			Run(func(args mock.Arguments) {
+				req, _ := args.Get(1).(port.ComposeRequest)
+				s.Require().NoError(os.WriteFile(req.Dest, []byte("j"), 0o600))
+			}).Return(nil).Once()
+
+		s.Require().NoError(s.uc.Execute(context.Background(), RenderInput{Job: s.job}))
+
+		s.Equal([]time.Duration{50 * time.Second, 10 * time.Second}, starts)
+	})
+	s.Run("should map an open failure to an internal error and not join", func() {
+		s.SetupTest()
+		s.capturer = new(mocks.ClipCapturer)
+		s.uc = NewRenderUseCase(s.capturer, s.composer)
+		s.capturer.On("Open", mock.Anything, mock.Anything).Return(nil, errors.New("no chromium")).Once()
+
+		err := s.uc.Execute(context.Background(), RenderInput{Job: s.job})
+
+		s.Require().ErrorContains(err, "open capture session")
+		s.Equal(apperror.KindInternal, apperror.KindOf(err))
+		s.composer.AssertNotCalled(s.T(), "Compose", mock.Anything, mock.Anything)
+		s.session.AssertNotCalled(s.T(), "Close")
+		s.Empty(s.leftovers())
+	})
+	s.Run("should close the session when a capture fails", func() {
+		s.SetupTest()
+		s.session.On("Capture", mock.Anything, mock.Anything).Return(errors.New("boom")).Once()
+
+		s.Require().Error(s.uc.Execute(context.Background(), RenderInput{Job: s.job}))
+
+		s.session.AssertNumberOfCalls(s.T(), "Close", 1)
+	})
+}
+
 func (s *RenderSuite) TestCancellation() {
 	s.Run("should not start when the context is already cancelled", func() {
 		ctx, cancel := context.WithCancel(context.Background())
@@ -243,11 +311,11 @@ func (s *RenderSuite) TestCancellation() {
 		err := s.uc.Execute(ctx, RenderInput{Job: s.job})
 
 		s.Require().ErrorIs(err, context.Canceled)
-		s.capturer.AssertNotCalled(s.T(), "Capture", mock.Anything, mock.Anything)
+		s.capturer.AssertNotCalled(s.T(), "Open", mock.Anything, mock.Anything)
 	})
 	s.Run("should stop after a cancelled capture, skip joining and clean up", func() {
 		ctx, cancel := context.WithCancel(context.Background())
-		s.capturer.On("Capture", mock.Anything, mock.Anything).
+		s.session.On("Capture", mock.Anything, mock.Anything).
 			Run(func(args mock.Arguments) {
 				s.writeDest(args)
 				cancel()
@@ -256,14 +324,14 @@ func (s *RenderSuite) TestCancellation() {
 		err := s.uc.Execute(ctx, RenderInput{Job: s.job})
 
 		s.Require().ErrorIs(err, context.Canceled)
-		s.capturer.AssertNumberOfCalls(s.T(), "Capture", 1)
+		s.session.AssertNumberOfCalls(s.T(), "Capture", 1)
 		s.composer.AssertNotCalled(s.T(), "Compose", mock.Anything, mock.Anything)
 		s.Empty(s.leftovers())
 	})
 	s.Run("should not capture the next clip once cancelled between clips", func() {
 		s.SetupTest()
 		ctx, cancel := context.WithCancel(context.Background())
-		s.capturer.On("Capture", mock.Anything, mock.Anything).
+		s.session.On("Capture", mock.Anything, mock.Anything).
 			Run(func(args mock.Arguments) {
 				s.writeDest(args)
 				cancel()
@@ -272,7 +340,7 @@ func (s *RenderSuite) TestCancellation() {
 		err := s.uc.Execute(ctx, RenderInput{Job: s.job})
 
 		s.Require().ErrorIs(err, context.Canceled)
-		s.capturer.AssertNumberOfCalls(s.T(), "Capture", 1)
+		s.session.AssertNumberOfCalls(s.T(), "Capture", 1)
 		s.Empty(s.leftovers())
 	})
 }
@@ -296,8 +364,69 @@ func (s *RenderSuite) TestValidation() {
 
 			s.Require().Error(err)
 			s.Equal(apperror.KindInvalid, apperror.KindOf(err))
-			s.capturer.AssertNotCalled(s.T(), "Capture", mock.Anything, mock.Anything)
+			s.capturer.AssertNotCalled(s.T(), "Open", mock.Anything, mock.Anything)
 			s.NoDirExists(filepath.Join(s.dir, "out"))
 		})
 	}
+}
+
+func (s *RenderSuite) TestMusic() {
+	s.Run("should hand the music and the game volume to the composer", func() {
+		s.SetupTest()
+		track := filepath.Join(s.dir, "song.mp3")
+		s.Require().NoError(os.WriteFile(track, []byte("x"), 0o600))
+		s.job.GameVolume = 0.8
+		s.job.Music = &domain.Music{Path: track, Volume: 0.5, StartOffset: 2 * time.Second}
+		s.session.On("Capture", mock.Anything, mock.Anything).
+			Run(s.writeDest).Return(nil).Twice()
+		s.composer.On("Compose", mock.Anything, mock.Anything).
+			Run(func(args mock.Arguments) {
+				req, _ := args.Get(1).(port.ComposeRequest)
+				s.Require().NoError(os.WriteFile(req.Dest, []byte("joined"), 0o600))
+			}).Return(nil).Once()
+
+		err := s.uc.Execute(context.Background(), RenderInput{Job: s.job})
+
+		s.Require().NoError(err)
+		s.composer.AssertCalled(s.T(), "Compose", mock.Anything, mock.MatchedBy(
+			func(r port.ComposeRequest) bool {
+				return r.GameVolume == 0.8 && r.Music == s.job.Music
+			}))
+	})
+	s.Run("should default the game volume to one", func() {
+		s.SetupTest()
+		s.session.On("Capture", mock.Anything, mock.Anything).
+			Run(s.writeDest).Return(nil).Twice()
+		s.composer.On("Compose", mock.Anything, mock.Anything).
+			Run(func(args mock.Arguments) {
+				req, _ := args.Get(1).(port.ComposeRequest)
+				s.Require().NoError(os.WriteFile(req.Dest, []byte("joined"), 0o600))
+			}).Return(nil).Once()
+
+		s.Require().NoError(s.uc.Execute(context.Background(), RenderInput{Job: s.job}))
+
+		s.composer.AssertCalled(s.T(), "Compose", mock.Anything, mock.MatchedBy(
+			func(r port.ComposeRequest) bool { return r.GameVolume == 1 && r.Music == nil }))
+	})
+	s.Run("should refuse music that is not on disk before any work", func() {
+		s.SetupTest()
+		s.job.Music = &domain.Music{Path: filepath.Join(s.dir, "missing.mp3")}
+
+		err := s.uc.Execute(context.Background(), RenderInput{Job: s.job})
+
+		s.Require().ErrorIs(err, domain.ErrInvalidMusic)
+		s.Equal(apperror.KindInvalid, apperror.KindOf(err))
+		s.session.AssertNotCalled(s.T(), "Capture", mock.Anything, mock.Anything)
+		s.NoDirExists(filepath.Join(s.dir, "out"))
+	})
+	s.Run("should refuse a folder named like a track", func() {
+		s.SetupTest()
+		folder := filepath.Join(s.dir, "dir.mp3")
+		s.Require().NoError(os.Mkdir(folder, 0o750))
+		s.job.Music = &domain.Music{Path: folder}
+
+		err := s.uc.Execute(context.Background(), RenderInput{Job: s.job})
+
+		s.Require().ErrorIs(err, domain.ErrInvalidMusic)
+	})
 }

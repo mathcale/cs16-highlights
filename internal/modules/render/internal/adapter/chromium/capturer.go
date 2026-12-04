@@ -71,38 +71,43 @@ func (c *Capturer) logf(format string, args ...any) {
 	}
 }
 
-// Capture plays req.Clip of the demo and writes it to req.Dest as H.264 and AAC.
-func (c *Capturer) Capture(ctx context.Context, req port.CaptureRequest) error {
+// Open starts the capture server and Chromium once and boots the engine on the demo, so each
+// clip of the job only pays for a seek. The returned session is closed by the caller.
+func (c *Capturer) Open(ctx context.Context, req port.SessionRequest) (port.CaptureSession, error) {
 	chromePath, err := FindChromium(c.cfg.ChromiumPath, userHome())
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if err = c.checkEngine(); err != nil {
-		return err
+		return nil, err
 	}
 	page, err := fs.Sub(assets, "assets")
 	if err != nil {
-		return err
+		return nil, err
 	}
 	srv, err := newServer(serverDeps{
 		Page: page, Engine: c.cfg.Engine, Files: c.cfg.Files, Demo: req.Demo,
 		OnMiss: c.missLogger(),
 	})
 	if err != nil {
-		return fmt.Errorf("capture server: %w", err)
+		return nil, fmt.Errorf("capture server: %w", err)
 	}
-	defer srv.Close()
 
 	var lastErr error
 	for _, mode := range attempts(c.cfg.GPU) {
-		err := c.attempt(ctx, chromePath, mode, srv, req)
+		sess, err := c.start(ctx, chromePath, mode, srv, req)
+		if err == nil {
+			return sess, nil
+		}
 		if !errors.Is(err, errNoWebGL) {
-			return err
+			srv.Close()
+			return nil, err
 		}
 		c.logf("no WebGL with gpu mode %s, trying the next one", mode)
 		lastErr = err
 	}
-	return lastErr
+	srv.Close()
+	return nil, lastErr
 }
 
 // missLogger reports the files the engine asked for and did not get, which is the first thing
@@ -127,19 +132,30 @@ func (c *Capturer) checkEngine() error {
 	return nil
 }
 
-func (c *Capturer) attempt(
-	ctx context.Context, chromePath string, mode domain.GPUMode, srv *server, req port.CaptureRequest,
-) error {
+func (c *Capturer) start(
+	ctx context.Context, chromePath string, mode domain.GPUMode, srv *server, req port.SessionRequest,
+) (*session, error) {
 	allocCtx, cancelAlloc := chromedp.NewExecAllocator(ctx,
 		allocatorOptions(chromePath, mode, req.Output, skipSandbox())...)
-	defer cancelAlloc()
 	browser, cancelBrowser := chromedp.NewContext(allocCtx)
-	defer cancelBrowser()
+	sess := &session{
+		ffmpeg: c.cfg.FFmpegPath, out: req.Output, srv: srv, browser: browser,
+		cancelBrowser: cancelBrowser, cancelAlloc: cancelAlloc,
+	}
+	if err := c.launch(ctx, sess, mode, req); err != nil {
+		sess.shutdown()
+		return nil, err
+	}
+	return sess, nil
+}
 
-	pageURL := srv.PageURL(url.Values{
+func (c *Capturer) launch(
+	ctx context.Context, sess *session, mode domain.GPUMode, req port.SessionRequest,
+) error {
+	pageURL := sess.srv.PageURL(url.Values{
 		"w": {strconv.Itoa(req.Output.Width)}, "h": {strconv.Itoa(req.Output.Height)},
 	})
-	err := chromedp.Run(browser,
+	err := chromedp.Run(sess.browser,
 		chromedp.ActionFunc(func(ctx context.Context) error {
 			_, err := page.AddScriptToEvaluateOnNewDocument(mustAsset("init.js")).Do(ctx)
 			return err
@@ -152,7 +168,7 @@ func (c *Capturer) attempt(
 	}
 
 	var renderer string
-	if err = await(browser, "capture.probe()", &renderer); err != nil {
+	if err = await(sess.browser, "capture.probe()", &renderer); err != nil {
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
@@ -160,15 +176,14 @@ func (c *Capturer) attempt(
 	}
 	c.logf("renderer: %s (gpu mode %s)", renderer, mode)
 
-	err = c.record(ctx, browser, srv, req)
-	if err != nil && ctx.Err() == nil {
-		var tail string
-		_ = await(browser, "capture.tail()", &tail)
-		if tail != "" {
-			err = fmt.Errorf("%w (engine: %s)", err, tail)
-		}
+	boot, err := bootExpr(req.Demo)
+	if err != nil {
+		return err
 	}
-	return pageError(ctx, err)
+	if err = await(sess.browser, boot, nil); err != nil {
+		return pageError(ctx, sess.withTail(ctx, fmt.Errorf("start the engine: %w", err)))
+	}
+	return nil
 }
 
 func pageError(ctx context.Context, err error) error {
@@ -181,57 +196,6 @@ func pageError(ctx context.Context, err error) error {
 	return err
 }
 
-func (c *Capturer) record(
-	ctx context.Context, browser context.Context, srv *server, req port.CaptureRequest,
-) error {
-	out := req.Output
-	frames := out.Frames(req.Clip.Duration())
-	seekTo := max(0, req.Clip.Start.Seconds()-prerollSecond)
-	warm := max(minWarmFrames, int(float64(out.FPS)*(req.Clip.Start.Seconds()-seekTo)+0.5))
-
-	boot, err := bootExpr(req.Demo)
-	if err != nil {
-		return err
-	}
-	if err = await(browser, boot, nil); err != nil {
-		return fmt.Errorf("start the engine: %w", err)
-	}
-	cue := fmt.Sprintf("capture.cue({seekTo: %.3f, warm: %d, fps: %d})", seekTo, warm, out.FPS)
-	if err = await(browser, cue, nil); err != nil {
-		return fmt.Errorf("seek to %.1fs: %w", seekTo, err)
-	}
-
-	silent := req.Dest + ".video.mp4"
-	audio := req.Dest + ".audio.f32"
-	defer func() { _ = os.Remove(silent); _ = os.Remove(audio) }()
-
-	enc, err := startEncoder(ctx, c.cfg.FFmpegPath, out, silent)
-	if err != nil {
-		return err
-	}
-	sink := newFrameSink(enc.stdin, func(done int) {
-		if req.OnFrame != nil {
-			req.OnFrame(done, frames)
-		}
-	})
-	srv.Expect(sink, audio)
-
-	pageErr := c.stepFrames(browser, out, frames)
-	if err := enc.finish(); pageErr == nil && err != nil {
-		pageErr = err
-	}
-	if pageErr != nil {
-		return pageErr
-	}
-	if written := sink.Written(); written != frames {
-		return fmt.Errorf("captured %d of %d frames", written, frames)
-	}
-	if err := await(browser, "capture.finish()", nil); err != nil {
-		return fmt.Errorf("collect audio: %w", err)
-	}
-	return mux(ctx, c.cfg.FFmpegPath, silent, audio, req.Dest)
-}
-
 // bootExpr builds the capture.boot call with the demo path as a JSON string, which is also a
 // valid JavaScript string literal (Go quoting is not: it differs for non-printable runes).
 func bootExpr(demo string) (string, error) {
@@ -240,17 +204,6 @@ func bootExpr(demo string) (string, error) {
 		return "", err
 	}
 	return "capture.boot(" + string(arg) + ")", nil
-}
-
-func (c *Capturer) stepFrames(browser context.Context, out domain.Output, frames int) error {
-	for first := 0; first < frames; first += batchFrames {
-		count := min(batchFrames, frames-first)
-		expr := fmt.Sprintf("capture.record({first: %d, count: %d, fps: %d})", first, count, out.FPS)
-		if err := await(browser, expr, nil); err != nil {
-			return fmt.Errorf("capture frames %d-%d: %w", first, first+count-1, err)
-		}
-	}
-	return nil
 }
 
 // await evaluates expr in the page and waits for the promise it returns.

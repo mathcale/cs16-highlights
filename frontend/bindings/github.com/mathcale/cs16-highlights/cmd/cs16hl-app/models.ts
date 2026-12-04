@@ -130,6 +130,22 @@ export interface RenderRequest {
     "clips": ClipDTO[] | null;
     "preset": string;
     "output": string;
+
+    /**
+     * MusicPath is the background track, empty for none. Volumes are 0 to 1, zero meaning the
+     * default (0.35 for the music, 1 for the game).
+     */
+    "musicPath": string;
+    "musicVolume": number;
+    "gameVolume": number;
+}
+
+/**
+ * RenderSettings is what the Render panel remembers between sessions.
+ */
+export interface RenderSettings {
+    "musicPath": string;
+    "musicVolume": number;
 }
 
 export interface RoundDTO {

@@ -22,6 +22,13 @@ export function Cancel(jobID: string): $CancellablePromise<void> {
 }
 
 /**
+ * ChooseMusic opens the native file dialog, filtered to audio, where the last track was.
+ */
+export function ChooseMusic(): $CancellablePromise<string> {
+    return $Call.ByID(3594919303);
+}
+
+/**
  * ChooseOutput opens the native save dialog at the default path for mapName and returns the
  * chosen path, or an empty string when the user cancels.
  */
@@ -30,10 +37,24 @@ export function ChooseOutput(mapName: string): $CancellablePromise<string> {
 }
 
 /**
+ * LoadSettings returns the music the panel used last, or the defaults.
+ */
+export function LoadSettings(): $CancellablePromise<$models.RenderSettings> {
+    return $Call.ByID(318606328);
+}
+
+/**
  * OpenFolder shows the folder of a video this service rendered in the file manager.
  */
 export function OpenFolder(path: string): $CancellablePromise<void> {
     return $Call.ByID(1719510173, path);
+}
+
+/**
+ * SaveSettings remembers the music the panel uses.
+ */
+export function SaveSettings(settings: $models.RenderSettings): $CancellablePromise<void> {
+    return $Call.ByID(414421873, settings);
 }
 
 /**

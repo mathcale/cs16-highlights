@@ -86,6 +86,23 @@ func (s *RenderCLISuite) TestJob() {
 		s.Require().NoError(err)
 		s.Empty(job.Transitions)
 	})
+	s.Run("should carry the music and the volumes", func() {
+		opts.music, opts.musicVol, opts.gameVol = "/m/song.mp3", 0.5, 0.8
+
+		job, err := opts.job(context.Background(), "/d.dem")
+
+		s.Require().NoError(err)
+		s.Equal(&domain.Music{Path: "/m/song.mp3", Volume: 0.5}, job.Music)
+		s.InDelta(0.8, job.GameVolume, 0)
+	})
+	s.Run("should name no music by default", func() {
+		opts.music = ""
+
+		job, err := opts.job(context.Background(), "/d.dem")
+
+		s.Require().NoError(err)
+		s.Nil(job.Music)
+	})
 }
 
 func (s *RenderCLISuite) TestExitCodes() {
@@ -104,6 +121,10 @@ func (s *RenderCLISuite) TestExitCodes() {
 		{"bad size", []string{"d", "-out", "o", "-clips", "1-2", "-size", "big"}, exitUsage},
 		{"bad transition", []string{"d", "-out", "o", "-clips", "1-2", "-transition", "spin"},
 			exitUsage},
+		{"music volume above one", []string{"d", "-out", "o", "-clips", "1-2", "-music", "m.mp3",
+			"-music-volume", "2"}, exitUsage},
+		{"game volume below zero", []string{"d", "-out", "o", "-clips", "1-2",
+			"-game-volume", "-1"}, exitUsage},
 		{"bad flag", []string{"-bogus"}, exitUsage},
 		{"missing demo", []string{"-dir", "/x", "nope", "-out", "o.mp4", "-clips", "1-2"},
 			exitRuntime},

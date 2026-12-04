@@ -46,6 +46,11 @@ type RenderRequest struct {
 	Clips  []ClipDTO `json:"clips"`
 	Preset string    `json:"preset"`
 	Output string    `json:"output"`
+	// MusicPath is the background track, empty for none. Volumes are 0 to 1, zero meaning the
+	// default (0.35 for the music, 1 for the game).
+	MusicPath   string  `json:"musicPath"`
+	MusicVolume float64 `json:"musicVolume"`
+	GameVolume  float64 `json:"gameVolume"`
 }
 
 // RenderProgress is pushed as render:progress. Stage is queued, capture or join. Percent is
@@ -91,6 +96,10 @@ type RenderDeps struct {
 	Output       OutputPaths
 	OpenDir      func(dir string) error
 	Now          func() time.Time
+	// PickMusic shows the open dialog starting in dir and returns the chosen file, empty when
+	// cancelled.
+	PickMusic func(dir string) (string, error)
+	Settings  settingsStore
 }
 
 // RenderService runs render jobs one at a time and reports them with Wails events.
@@ -124,6 +133,25 @@ func NewRenderService(deps RenderDeps) *RenderService {
 // chosen path, or an empty string when the user cancels.
 func (s *RenderService) ChooseOutput(mapName string) (string, error) {
 	return s.deps.Output.Choose(mapName, s.deps.Now())
+}
+
+// ChooseMusic opens the native file dialog, filtered to audio, where the last track was.
+func (s *RenderService) ChooseMusic() (string, error) {
+	dir := ""
+	if last := s.deps.Settings.load().MusicPath; last != "" {
+		dir = filepath.Dir(last)
+	}
+	return s.deps.PickMusic(dir)
+}
+
+// LoadSettings returns the music the panel used last, or the defaults.
+func (s *RenderService) LoadSettings() RenderSettings {
+	return s.deps.Settings.load()
+}
+
+// SaveSettings remembers the music the panel uses.
+func (s *RenderService) SaveSettings(settings RenderSettings) error {
+	return s.deps.Settings.save(settings)
 }
 
 // OpenFolder shows the folder of a video this service rendered in the file manager.

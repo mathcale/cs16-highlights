@@ -124,20 +124,29 @@ async function resizeTo(width, height) {
 // Seeks to seekTo (paused), then hands time over to __step: from here on one step is one
 // frame of 1/fps seconds. warm frames are stepped and dropped so textures, the HUD and the
 // sound mixer settle; the first recorded frame is then the demo time seekTo + warm / fps.
+// It runs once per clip on the same engine: demo_seek goes backwards as well, and the audio
+// the previous clip left in the fake mixer is dropped before and after the warm frames.
+let stepping = false;
+const MAX_SEEK_POLLS = 15000;
+
 async function cue({ seekTo, warm, fps }) {
+  const dt = 1000 / fps;
+  __audioFlush();
   run(`demo_pause 1; demo_seek ${seekTo.toFixed(3)}`);
-  const t0 = performance.now();
-  for (;;) {
+  for (let polls = 0; ; polls++) {
     const s = state();
     if (!s.seeking && Math.abs(s.time - seekTo) < 1) break;
     if (engine.exited) throw new Error("the engine stopped while seeking");
-    if (performance.now() - t0 > 300000) throw new Error("the seek did not finish");
+    if (polls > MAX_SEEK_POLLS) throw new Error("the seek did not finish");
+    if (stepping) __step(dt);
     await sleep(20);
   }
-  __setManual(true);
-  while (__queued() === 0) await sleep(10);
-  __setVirtual(true);
-  const dt = 1000 / fps;
+  if (!stepping) {
+    __setManual(true);
+    while (__queued() === 0) await sleep(10);
+    __setVirtual(true);
+    stepping = true;
+  }
   __step(dt);
   run("demo_pause 0");
   for (let i = 0; i < warm; i++) {

@@ -26,5 +26,6 @@ export type {
     RenderError,
     RenderProgress,
     RenderRequest,
+    RenderSettings,
     RoundDTO
 } from "./models.js";

@@ -11,9 +11,21 @@ import (
 
 type ClipCapturer struct{ mock.Mock }
 
-func (m *ClipCapturer) Capture(ctx context.Context, req port.CaptureRequest) error {
+func (m *ClipCapturer) Open(
+	ctx context.Context, req port.SessionRequest,
+) (port.CaptureSession, error) {
+	args := m.Called(ctx, req)
+	session, _ := args.Get(0).(port.CaptureSession)
+	return session, args.Error(1)
+}
+
+type CaptureSession struct{ mock.Mock }
+
+func (m *CaptureSession) Capture(ctx context.Context, req port.CaptureRequest) error {
 	return m.Called(ctx, req).Error(0)
 }
+
+func (m *CaptureSession) Close() { m.Called() }
 
 type Composer struct{ mock.Mock }
 

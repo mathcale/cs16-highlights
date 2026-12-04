@@ -5,6 +5,7 @@ import (
 	"io/fs"
 	"log"
 	"os/exec"
+	"strings"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 
@@ -33,6 +34,10 @@ func frontendEngine() (fs.FS, error) {
 // newRenderService wires the render module to the Wails app: events go to every window and
 // the output dialog is the native save dialog.
 func newRenderService(files *gamefiles.Module) (*RenderService, error) {
+	settingsPath, err := defaultSettingsPath()
+	if err != nil {
+		log.Printf("no settings location, the music is not remembered: %v", err)
+	}
 	engine, err := frontendEngine()
 	if err != nil {
 		return nil, err
@@ -49,8 +54,10 @@ func newRenderService(files *gamefiles.Module) (*RenderService, error) {
 		Emit: func(name string, data any) {
 			application.Get().Event.Emit(name, data)
 		},
-		Output:  OutputPaths{Dir: defaultVideosDir(), Pick: pickSavePath},
-		OpenDir: openDir,
+		Output:    OutputPaths{Dir: defaultVideosDir(), Pick: pickSavePath},
+		OpenDir:   openDir,
+		PickMusic: pickMusicPath,
+		Settings:  settingsStore{path: settingsPath},
 	}), nil
 }
 
@@ -61,6 +68,20 @@ func pickSavePath(in PickInput) (string, error) {
 		SetFilename(in.Filename).
 		AddFilter("MP4 video", "*.mp4").
 		CanCreateDirectories(true).
+		PromptForSingleSelection()
+}
+
+func pickMusicPath(dir string) (string, error) {
+	patterns := make([]string, len(domain.MusicExtensions))
+	for i, ext := range domain.MusicExtensions {
+		patterns[i] = "*" + ext
+	}
+	return application.Get().Dialog.OpenFile().
+		SetTitle("Choose the background music").
+		SetDirectory(dir).
+		CanChooseFiles(true).
+		CanChooseDirectories(false).
+		AddFilter("Audio files", strings.Join(patterns, ";")).
 		PromptForSingleSelection()
 }
 

@@ -47,10 +47,12 @@ body {
 h1,
 h2,
 h3,
+h4,
 p,
 dl,
 dd,
-ol {
+ol,
+ul {
   margin: 0;
   padding: 0;
 }
@@ -737,6 +739,167 @@ input {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
+}
+
+.render-music {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.4rem 0.75rem;
+  min-width: 0;
+}
+
+.render-music-label {
+  color: var(--ink-3);
+  font-size: 0.8125rem;
+}
+
+.render-music-pick {
+  justify-content: flex-start;
+  min-width: 0;
+}
+
+.render-music-file {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.render-music-volume {
+  display: grid;
+  grid-column: 2 / -1;
+  grid-template-columns: auto minmax(0, 1fr) 3.2ch;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--ink-2);
+  font-size: 0.8125rem;
+}
+
+.render-music-volume input {
+  min-width: 0;
+  accent-color: var(--accent);
+}
+
+.render-music-volume output {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.queue {
+  display: grid;
+  grid-column: 1 / -1;
+  gap: 0.5rem;
+  min-width: 0;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--line);
+}
+
+.queue-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.queue-title {
+  font-size: 0.875rem;
+  font-weight: 650;
+}
+
+.queue-count {
+  margin-left: 0.5rem;
+  color: var(--ink-3);
+  font-size: 0.8125rem;
+  font-weight: 400;
+}
+
+.btn-quiet {
+  min-height: 1.75rem;
+  padding: 0 0.5rem;
+  background: transparent;
+  border-color: transparent;
+  color: var(--ink-2);
+  font-size: 0.8125rem;
+}
+
+.queue-list {
+  display: grid;
+  gap: 0.25rem;
+  max-height: clamp(6rem, 28dvh, 15rem);
+  overflow-y: auto;
+  list-style: none;
+}
+
+.queue-job {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.3rem 0.75rem;
+  padding: 0.4rem 0.4rem 0.4rem 0.75rem;
+  background: var(--surface-2);
+  border-left: 2px solid transparent;
+  border-radius: var(--radius-sm);
+}
+
+.queue-job[data-state="rendering"] {
+  border-left-color: var(--accent);
+}
+
+.queue-job[data-state="failed"] {
+  border-left-color: var(--danger);
+}
+
+.queue-main {
+  display: grid;
+  min-width: 0;
+}
+
+.queue-name,
+.queue-sub {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.queue-name {
+  font-weight: 600;
+}
+
+.queue-sub {
+  color: var(--ink-3);
+  font-size: 0.8125rem;
+}
+
+.queue-actions {
+  display: flex;
+  gap: 0.25rem;
+}
+
+.queue-state {
+  grid-column: 1 / -1;
+  color: var(--ink-2);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.queue-failed {
+  color: var(--danger);
+}
+
+.queue-message {
+  display: -webkit-box;
+  grid-column: 1 / -1;
+  overflow: hidden;
+  font-size: 0.8125rem;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.topbar-renders {
+  flex: none;
+  margin-left: auto;
+  color: var(--accent);
 }
 
 .preview-seeking {
