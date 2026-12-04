@@ -1,0 +1,16 @@
+{
+  "name": "cs16-render-spike",
+  "private": true,
+  "type": "module",
+  "description": "Throwaway spike: deterministic clip capture from xash-cs-demo in headless Chromium",
+  "scripts": {
+    "serve": "node server.mjs",
+    "capture": "node capture.mjs"
+  },
+  "dependencies": {
+    "xash-cs-demo": "1.0.0"
+  },
+  "devDependencies": {
+    "playwright": "1.65.2"
+  }
+}
