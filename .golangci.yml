@@ -80,6 +80,7 @@ linters:
 
     paths:
       - "frontend/"
+      - "spikes/"
       - "tmp/"
       - "vendor/"
 
