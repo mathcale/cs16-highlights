@@ -20,16 +20,22 @@ type session struct {
 	browser       context.Context
 	cancelBrowser context.CancelFunc
 	cancelAlloc   context.CancelFunc
+	logf          func(format string, args ...any)
 }
 
 // Close stops Chromium and the capture server.
 func (s *session) Close() { s.shutdown() }
 
 func (s *session) shutdown() {
+	s.shutdownBrowser()
+	s.srv.Close()
+}
+
+// shutdownBrowser leaves the server alone: Open owns it and reuses it across GPU attempts.
+func (s *session) shutdownBrowser() {
 	s.cancelBrowser()
 	_ = chromedp.Cancel(s.browser)
 	s.cancelAlloc()
-	s.srv.Close()
 }
 
 // Capture seeks to the clip and writes it to req.Dest as H.264 and AAC. A cancelled ctx also
@@ -103,8 +109,12 @@ func (s *session) stepFrames(frames int) error {
 	for first := 0; first < frames; first += batchFrames {
 		count := min(batchFrames, frames-first)
 		expr := fmt.Sprintf("capture.record({first: %d, count: %d, fps: %d})", first, count, s.out.FPS)
-		if err := await(s.browser, expr, nil); err != nil {
+		var res struct{ First float64 }
+		if err := await(s.browser, expr, &res); err != nil {
 			return fmt.Errorf("capture frames %d-%d: %w", first, first+count-1, err)
+		}
+		if first == 0 && s.logf != nil {
+			s.logf("first captured frame at demo time %.3f", res.First)
 		}
 	}
 	return nil

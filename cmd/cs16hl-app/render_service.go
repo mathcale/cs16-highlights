@@ -189,14 +189,13 @@ func (s *RenderService) Start(req RenderRequest) (string, error) {
 		s.working = true
 		s.wg.Add(1)
 		go s.work()
-	}
-	s.mu.Unlock()
-
-	if waiting {
+	} else {
+		// Emitted under the lock: the job cannot start, nor Cancel emit, before it.
 		s.deps.Emit(eventRenderProgress, RenderProgress{
 			JobID: rj.id, Stage: stageQueued, Clips: len(job.Clips), EtaSeconds: etaUnknown,
 		})
 	}
+	s.mu.Unlock()
 	return rj.id, nil
 }
 

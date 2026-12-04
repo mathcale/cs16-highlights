@@ -93,20 +93,31 @@ func (c *Capturer) Open(ctx context.Context, req port.SessionRequest) (port.Capt
 		return nil, fmt.Errorf("capture server: %w", err)
 	}
 
+	sess, err := c.openFirst(func(mode domain.GPUMode) (*session, error) {
+		return c.start(ctx, chromePath, mode, srv, req)
+	})
+	if err != nil {
+		srv.Close()
+		return nil, err
+	}
+	return sess, nil
+}
+
+// openFirst tries each GPU mode until one gets WebGL. A failed attempt only stops its own
+// browser (start does that), so the one server stays up for the next mode.
+func (c *Capturer) openFirst(start func(domain.GPUMode) (*session, error)) (*session, error) {
 	var lastErr error
 	for _, mode := range attempts(c.cfg.GPU) {
-		sess, err := c.start(ctx, chromePath, mode, srv, req)
+		sess, err := start(mode)
 		if err == nil {
 			return sess, nil
 		}
 		if !errors.Is(err, errNoWebGL) {
-			srv.Close()
 			return nil, err
 		}
 		c.logf("no WebGL with gpu mode %s, trying the next one", mode)
 		lastErr = err
 	}
-	srv.Close()
 	return nil, lastErr
 }
 
@@ -142,8 +153,11 @@ func (c *Capturer) start(
 		ffmpeg: c.cfg.FFmpegPath, out: req.Output, srv: srv, browser: browser,
 		cancelBrowser: cancelBrowser, cancelAlloc: cancelAlloc,
 	}
+	if os.Getenv(DebugEnv) != "" {
+		sess.logf = c.logf
+	}
 	if err := c.launch(ctx, sess, mode, req); err != nil {
-		sess.shutdown()
+		sess.shutdownBrowser()
 		return nil, err
 	}
 	return sess, nil

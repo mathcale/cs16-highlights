@@ -303,6 +303,37 @@ func (s *RenderServiceSuite) TestQueue() {
 			RenderDone{JobID: id2, Path: second.Output},
 		}, done)
 	})
+	s.Run("should emit queued before the lock is released", func() {
+		s.SetupTest()
+		release := make(chan struct{})
+		started := make(chan struct{}, 2)
+		s.renderer.On("Execute", mock.Anything, mock.Anything).
+			Run(func(mock.Arguments) {
+				started <- struct{}{}
+				<-release
+			}).Return(nil).Twice()
+		lockedAtQueued := false
+		s.svc.deps.Emit = func(name string, data any) {
+			if p, ok := data.(RenderProgress); ok && p.Stage == stageQueued {
+				locked := !s.svc.mu.TryLock()
+				if !locked {
+					s.svc.mu.Unlock()
+				}
+				lockedAtQueued = locked
+			}
+			s.log.emit(name, data)
+		}
+
+		_, err := s.svc.Start(s.request())
+		s.Require().NoError(err)
+		<-started
+		_, err = s.svc.Start(s.request())
+		s.Require().NoError(err)
+		close(release)
+		s.svc.wg.Wait()
+
+		s.True(lockedAtQueued)
+	})
 	s.Run("should cancel the running job", func() {
 		s.SetupTest()
 		started := make(chan struct{})

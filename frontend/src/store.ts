@@ -462,20 +462,37 @@ export async function startRender(output?: string) {
 }
 
 // Events can arrive before Start has returned the job id; their effect is kept and applied
-// when the job is added.
+// when the job is added. Only the most recent maxEarly unknown ids are kept.
+const maxEarly = 50;
 const early = new Map<string, Partial<RenderJob>>();
+
+const isTerminal = (j: Pick<RenderJob, "state">) =>
+  j.state === "done" || j.state === "failed" || j.state === "cancelled";
+
+// A job never leaves a terminal state, and a late queued event never undoes rendering.
+function applicable(current: Pick<RenderJob, "state">, patch: Partial<RenderJob>): boolean {
+  if (isTerminal(current)) return false;
+  return !(current.state === "rendering" && patch.state === "queued");
+}
 
 function addJob(job: RenderJob) {
   const pending = early.get(job.id);
   early.delete(job.id);
-  set({ queue: [...state.queue, { ...job, ...pending }] });
+  const merged = pending && applicable(job, pending) ? { ...job, ...pending } : job;
+  set({ queue: [...state.queue, merged] });
 }
 
 function patchJob(id: string, patch: Partial<RenderJob>) {
-  if (!state.queue.some((j) => j.id === id)) {
-    early.set(id, { ...early.get(id), ...patch });
+  const job = state.queue.find((j) => j.id === id);
+  if (!job) {
+    const prev = early.get(id);
+    if (prev && !applicable(prev as Pick<RenderJob, "state">, patch)) return;
+    early.delete(id);
+    early.set(id, { ...prev, ...patch });
+    while (early.size > maxEarly) early.delete(early.keys().next().value as string);
     return;
   }
+  if (!applicable(job, patch)) return;
   set({ queue: state.queue.map((j) => (j.id === id ? { ...j, ...patch } : j)) });
 }
 

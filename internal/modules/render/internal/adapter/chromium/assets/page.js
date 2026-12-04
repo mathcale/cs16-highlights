@@ -128,14 +128,20 @@ async function resizeTo(width, height) {
 // the previous clip left in the fake mixer is dropped before and after the warm frames.
 let stepping = false;
 const MAX_SEEK_POLLS = 15000;
+const SEEK_SETTLE_POLLS = 2;
+const SEEK_TOLERANCE = 0.1;
 
 async function cue({ seekTo, warm, fps }) {
   const dt = 1000 / fps;
   __audioFlush();
   run(`demo_pause 1; demo_seek ${seekTo.toFixed(3)}`);
+  // demo_seek takes effect on a later engine frame, so a state read right after it still shows
+  // the old position: wait for the seeking edge (or two steps) before trusting the time.
+  let sawSeeking = false;
   for (let polls = 0; ; polls++) {
     const s = state();
-    if (!s.seeking && Math.abs(s.time - seekTo) < 1) break;
+    sawSeeking ||= s.seeking;
+    if ((sawSeeking || polls >= SEEK_SETTLE_POLLS) && !s.seeking && Math.abs(s.time - seekTo) < SEEK_TOLERANCE) break;
     if (engine.exited) throw new Error("the engine stopped while seeking");
     if (polls > MAX_SEEK_POLLS) throw new Error("the seek did not finish");
     if (stepping) __step(dt);
@@ -176,9 +182,11 @@ async function record({ first, count, fps }) {
   const dt = 1000 / fps;
   const flying = [];
   let last = 0;
+  let firstTime = 0;
   for (let i = first; i < first + count; i++) {
     __step(dt);
     last = state().time;
+    if (i === first) firstTime = last;
     const blob = await toBlob();
     flying.push(post(`/capture/frame?i=${i}`, blob));
     const n = Math.round((AUDIO_RATE * (i + 1)) / fps) - Math.round((AUDIO_RATE * i) / fps);
@@ -187,7 +195,7 @@ async function record({ first, count, fps }) {
     if (flying.length >= IN_FLIGHT) await flying.shift();
   }
   await Promise.all(flying);
-  return { time: last };
+  return { time: last, first: firstTime };
 }
 
 async function finish() {
