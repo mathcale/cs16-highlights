@@ -21,6 +21,7 @@ const usage = `usage: cs16hl <command> [flags]
 commands:
   scan      list the demos of a directory with their metadata
   analyze   find the highlights of a demo
+  render    render clips of a demo to a video
 `
 
 func main() {
@@ -40,6 +41,8 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		return runScan(ctx, args[1:], stdout, stderr)
 	case "analyze":
 		return runAnalyze(ctx, args[1:], stdout, stderr)
+	case "render":
+		return runRender(ctx, args[1:], stdout, stderr)
 	case "-h", "-help", "--help", "help":
 		_, _ = fmt.Fprint(stdout, usage)
 		return exitOK

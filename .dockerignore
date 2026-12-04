@@ -1,0 +1,9 @@
+.git
+bin
+tmp
+spikes
+build
+frontend/node_modules
+frontend/dist
+**/*.test
+*.mp4
