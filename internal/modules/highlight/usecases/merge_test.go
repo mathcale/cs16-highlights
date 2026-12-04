@@ -81,6 +81,24 @@ func (s *MergeSuite) TestPadTrimsToMaxClip() {
 	s.Equal(sec(38), got.end)
 }
 
+func (s *MergeSuite) TestPadKeepsRoundLongKindsUncapped() {
+	for _, kind := range []domain.Kind{domain.KindAce, domain.KindPentaKill, domain.KindClutch} {
+		s.Run("should not trim "+string(kind)+" in a round-based match", func() {
+			got := pad(cand(kind, 100, 10, 36, 60), s.rc(), 0)
+
+			s.Equal(sec(7), got.start)
+			s.Equal(sec(62), got.end)
+		})
+	}
+	s.Run("should trim an ace when the match is not round-based", func() {
+		m := fx.NewMatch().NonRoundBased().Round(1, ct, elm).Build()
+
+		got := pad(cand(domain.KindAce, 100, 10, 36), contexts(m)[0], 0)
+
+		s.Equal(sec(30), got.end-got.start)
+	})
+}
+
 func (s *MergeSuite) TestMergeClipsStopsAtMaxClip() {
 	rc := s.rc()
 	mk := func(c Candidate) clip { return pad(c, rc, 0) }
