@@ -9,6 +9,7 @@ import {
   planViewerAssets,
   readBspDependencies,
 } from "/xash/lib/index.js";
+import { tahomaFonts } from "/capture/fonts.js";
 
 const GAME_BASE = "/files/cs/";
 const DEMO_URL = "/files/demo?path=";
@@ -44,7 +45,8 @@ async function fetchExtraFiles() {
   const found = await Promise.all(
     EXTRA_FILES.map(async (f) => ({ fsPath: f.fsPath, bytes: await fetchBytes(f.url) })),
   );
-  return found.filter((f) => f.bytes !== null);
+  const files = found.filter((f) => f.bytes !== null);
+  return [...files, ...(await tahomaFonts(ASSET_URLS.tahoma))];
 }
 
 export async function fetchBootFiles(demoPath) {

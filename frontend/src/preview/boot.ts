@@ -9,6 +9,7 @@ import {
 } from "xash-cs-demo";
 import { debugLog } from "./log";
 import { collectResources } from "./resources";
+import { tahomaFonts } from "./fonts";
 import { PreviewError } from "./support";
 
 // Where the Go asset handler serves engine content (the gamefiles module, internal/modules/gamefiles).
@@ -124,7 +125,8 @@ async function fetchExtraFiles(): Promise<ExtraFile[]> {
   const found = await Promise.all(
     EXTRA_FILES.map(async (f) => ({ fsPath: f.fsPath, bytes: await fetchBytes(f.url) })),
   );
-  return found.filter((f): f is ExtraFile => f.bytes !== null);
+  const files = found.filter((f): f is ExtraFile => f.bytes !== null);
+  return [...files, ...(await tahomaFonts(ASSET_URLS.tahoma!))];
 }
 
 async function fetchBytes(url: string): Promise<Uint8Array | null> {
