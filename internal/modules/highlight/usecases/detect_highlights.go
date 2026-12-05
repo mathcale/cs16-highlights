@@ -86,7 +86,8 @@ func (uc *DetectHighlightsUseCase) round(rc *RoundContext, m *md.Match) []domain
 
 	var out []domain.Highlight
 	for _, c := range mergeClips(clips, rc.Settings.MergeGap, rc.Settings.MergeBonus, mergeCap(rc)) {
-		if c.Score < rc.Settings.MinScore {
+		// A bonus must not promote clips that are each too weak to be a highlight.
+		if c.base < rc.Settings.MinScore {
 			continue
 		}
 		out = append(out, domain.Highlight{

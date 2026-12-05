@@ -118,6 +118,25 @@ func (s *RulesSuite) TestMultiKillRule() {
 			nil, nil,
 		},
 		{
+			"triple with pauses longer than the double window",
+			[]fx.KillSpec{fx.K(10, 1, 6, "ak47"), fx.K(19.9, 1, 7, "ak47"), fx.K(29.8, 1, 8, "ak47")},
+			[]domain.Kind{domain.KindTripleKill}, []string{"3K with AK-47"},
+		},
+		{
+			"a slow pause inside a quad keeps the two doubles and adds the quad",
+			[]fx.KillSpec{
+				fx.K(10, 1, 6, "ak47"), fx.K(11, 1, 7, "ak47"), fx.K(20, 1, 8, "ak47"),
+				fx.K(21, 1, 9, "ak47"),
+			},
+			[]domain.Kind{domain.KindDoubleKill, domain.KindDoubleKill, domain.KindQuadKill},
+			nil,
+		},
+		{
+			"a pause over the long window ends the chain",
+			[]fx.KillSpec{fx.K(10, 1, 6, "ak47"), fx.K(11, 1, 7, "ak47"), fx.K(21.5, 1, 8, "ak47")},
+			[]domain.Kind{domain.KindDoubleKill}, nil,
+		},
+		{
 			"five in a chain is left to the ace rule",
 			[]fx.KillSpec{
 				fx.K(10, 1, 6, "ak47"), fx.K(11, 1, 7, "ak47"), fx.K(12, 1, 8, "ak47"),
@@ -138,6 +157,13 @@ func (s *RulesSuite) TestMultiKillRule() {
 			}
 		})
 	}
+}
+
+func (s *RulesSuite) TestMultiKillLongWindowNeedsRounds() {
+	m := fx.NewMatch().NonRoundBased().Round(1, ct, elm,
+		fx.K(10, 1, 6, "ak47"), fx.K(19, 1, 7, "ak47"), fx.K(28, 1, 8, "ak47")).Build()
+
+	s.Empty(MultiKillRule{}.Evaluate(firstContext(m)))
 }
 
 func nilIfEmpty(k []domain.Kind) []domain.Kind {
@@ -219,7 +245,7 @@ func clutchSetup() []fx.KillSpec {
 
 func (s *RulesSuite) TestClutchScalesWithEnemies() {
 	// All four teammates die while five enemies live: a 1v5.
-	m := fx.NewMatch().Round(1, ct, elm,
+	m := fx.NewMatch().Round(1, ct, tmo,
 		fx.K(10, 6, 2, "ak47"), fx.K(11, 6, 3, "ak47"), fx.K(12, 6, 4, "ak47"),
 		fx.K(13, 6, 5, "ak47"), fx.K(20, 1, 6, "ak47")).Build()
 
@@ -228,6 +254,17 @@ func (s *RulesSuite) TestClutchScalesWithEnemies() {
 	s.Require().Len(got, 1)
 	s.InDelta(105, got[0].Score, 0)
 	s.Equal("1v5 clutch", got[0].Title)
+}
+
+func (s *RulesSuite) TestClutchAgainstOneRealEnemyAndALateJoinerIsNotAClutch() {
+	b := fx.Empty().Round(1, ct, elm,
+		fx.K(10, 6, 2, "ak47"), fx.K(20, 1, 6, "ak47")).
+		Roster(1,
+			md.RosterEntry{Slot: 1, Team: ct}, md.RosterEntry{Slot: 2, Team: ct},
+			md.RosterEntry{Slot: 6, Team: ter}, md.RosterEntry{Slot: 7, Team: ter})
+	b.Match().Players = nil
+
+	s.Empty(ClutchRule{}.Evaluate(firstContext(b.Build())))
 }
 
 func (s *RulesSuite) TestClutchNeedsKnownTeam() {

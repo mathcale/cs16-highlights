@@ -117,7 +117,7 @@ func (s *RoundContextSuite) TestLastAlive() {
 	}
 	for _, c := range cases {
 		s.Run(c.name, func() {
-			rc := firstContext(fx.NewMatch().Round(1, ct, elm, c.kills...).Build())
+			rc := firstContext(fx.NewMatch().Round(1, ct, tmo, c.kills...).Build())
 
 			if c.enemies == 0 {
 				s.Nil(rc.LastAlive)
@@ -160,7 +160,7 @@ func (s *RoundContextSuite) TestRosterDrivesTeamsAndEnemyCount() {
 }
 
 func (s *RoundContextSuite) TestClutchCountsUseTheRoster() {
-	b := fx.Empty().Round(1, ct, elm,
+	b := fx.Empty().Round(1, ct, tmo,
 		fx.K(5, 6, 2, "ak47"), fx.K(6, 6, 3, "ak47"), fx.K(7, 6, 4, "ak47"))
 	b.Roster(1,
 		md.RosterEntry{Slot: 1, Team: ct}, md.RosterEntry{Slot: 2, Team: ct},
@@ -173,6 +173,38 @@ func (s *RoundContextSuite) TestClutchCountsUseTheRoster() {
 
 	s.Require().NotNil(rc.LastAlive)
 	s.Equal(3, rc.LastAlive.Enemies)
+}
+
+// A player who joins a team mid-round is on the round roster but stays dead until the next
+// round, so a clutch against the roster would count an enemy that never existed.
+func (s *RoundContextSuite) TestClutchIgnoresEnemiesThatNeverDied() {
+	roster := []md.RosterEntry{
+		{Slot: 1, Team: ct}, {Slot: 2, Team: ct}, {Slot: 3, Team: ct},
+		{Slot: 6, Team: ter}, {Slot: 7, Team: ter}, {Slot: 8, Team: ter},
+	}
+	kills := []fx.KillSpec{
+		fx.K(10, 6, 2, "ak47"), fx.K(11, 7, 3, "ak47"),
+		fx.K(20, 1, 6, "ak47"), fx.K(25, 1, 7, "ak47"),
+	}
+	cases := []struct {
+		name    string
+		reason  md.RoundEnd
+		enemies int
+	}{
+		{"elimination drops the enemy that never died", elm, 2},
+		{"a defuse keeps the roster count", md.RoundEndBombDefused, 3},
+	}
+	for _, c := range cases {
+		s.Run("should handle: "+c.name, func() {
+			b := fx.Empty().Round(1, ct, c.reason, kills...).Roster(1, roster...)
+			b.Match().Players = nil
+
+			rc := firstContext(b.Build())
+
+			s.Require().NotNil(rc.LastAlive)
+			s.Equal(c.enemies, rc.LastAlive.Enemies)
+		})
+	}
 }
 
 func (s *RoundContextSuite) TestRoundBasedAndLimit() {

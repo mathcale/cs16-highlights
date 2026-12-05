@@ -2,6 +2,7 @@ package usecases
 
 import (
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/mathcale/cs16-highlights/internal/modules/highlight/domain"
@@ -75,29 +76,52 @@ var multiKillKinds = map[int]struct {
 	5: {domain.KindPentaKill, 85},
 }
 
-// MultiKillRule: 2, 3 or 4 player kills where each is within Settings.MultiKillWindow of the
-// previous one. Scores 20, 45 and 70. Five or more in a chain are left to AceRule, except in a
-// match without rounds, where there is no AceRule and a chain of 5 or more is a "5K" (score 85).
+// MultiKillRule: 2, 3 or 4 player kills. A double needs its two kills within
+// Settings.MultiKillWindow; a chain of three or more may pause up to
+// Settings.MultiKillLongWindow between kills, because a 4K in one round is a highlight even when
+// the kills are 5 to 10 seconds apart. Without rounds nothing bounds a chain, so only the
+// double window applies. Scores 20, 45 and 70. Five or more in a chain are left
+// to AceRule, except in a match without rounds, where there is no AceRule and a chain of 5 or
+// more is a "5K" (score 85).
 type MultiKillRule struct{}
 
 func (MultiKillRule) Evaluate(rc *RoundContext) []Candidate {
 	var out []Candidate
 	for _, c := range chains(rc.PlayerKills, rc.Settings.MultiKillWindow) {
-		if len(c) >= 5 {
-			if rc.RoundBased {
-				continue
-			}
-			c = c[:5]
+		if cand, ok := multiKill(rc, c); ok {
+			out = append(out, cand)
 		}
-		mk, ok := multiKillKinds[len(c)]
-		if !ok {
+	}
+	if !rc.RoundBased {
+		return out
+	}
+	for _, c := range chains(rc.PlayerKills, rc.Settings.MultiKillLongWindow) {
+		if len(c) < 3 {
 			continue
 		}
-		out = append(out, Candidate{
-			Kind: mk.kind, Kills: c, Score: mk.score, Title: killsTitle(c), Tags: weaponTags(c),
-		})
+		if cand, ok := multiKill(rc, c); ok && !slices.ContainsFunc(out, func(o Candidate) bool {
+			return slices.Equal(o.Kills, cand.Kills)
+		}) {
+			out = append(out, cand)
+		}
 	}
 	return out
+}
+
+func multiKill(rc *RoundContext, c []md.Kill) (Candidate, bool) {
+	if len(c) >= 5 {
+		if rc.RoundBased {
+			return Candidate{}, false
+		}
+		c = c[:5]
+	}
+	mk, ok := multiKillKinds[len(c)]
+	if !ok {
+		return Candidate{}, false
+	}
+	return Candidate{
+		Kind: mk.kind, Kills: c, Score: mk.score, Title: killsTitle(c), Tags: weaponTags(c),
+	}, true
 }
 
 // ClutchRule: the player became the last one alive on their team against at least

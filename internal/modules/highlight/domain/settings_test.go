@@ -29,6 +29,10 @@ func (s *SettingsSuite) TestValidate() {
 		{"streak of one", mutate(func(s *Settings) { s.HeadshotStreakMin = 1 }), false},
 		{"1v1 clutch", mutate(func(s *Settings) { s.ClutchMinEnemies = 1 }), false},
 		{"negative streak gap", mutate(func(s *Settings) { s.HeadshotStreakGap = -1 }), false},
+		{
+			"long multi-kill window shorter than the double window",
+			mutate(func(s *Settings) { s.MultiKillLongWindow = s.MultiKillWindow - 1 }), false,
+		},
 		{"zero max clip", mutate(func(s *Settings) { s.MaxClip = 0 }), false},
 		{"zero value", Settings{}, false},
 	}

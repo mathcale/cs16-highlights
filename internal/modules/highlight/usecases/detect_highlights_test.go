@@ -108,6 +108,16 @@ func (s *DetectHighlightsSuite) TestMinScoreFiltersAndMergeKeepsOpeningKills() {
 	s.InDelta(50, got[0].Score, 0)
 }
 
+func (s *DetectHighlightsSuite) TestMergeBonusDoesNotPromoteWeakClips() {
+	// The player makes the first and the last kill of the round, 5 s apart: the opening kill
+	// (8) and the round winning kill (9) merge to 14, but neither is a highlight on its own.
+	m := fx.NewMatch().Round(1, ct, elm,
+		fx.K(10, 1, 6, "ak47"), fx.K(12, 2, 7, "ak47"), fx.K(13, 3, 8, "ak47"),
+		fx.K(14, 4, 9, "ak47"), fx.K(15, 1, 10, "ak47")).Build()
+
+	s.Empty(s.run(m))
+}
+
 func (s *DetectHighlightsSuite) TestCustomSettings() {
 	m := fx.NewMatch().Round(1, ct, elm, fx.K(10, 1, 6, "knife")).Build()
 	set := domain.DefaultSettings()

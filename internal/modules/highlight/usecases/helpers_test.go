@@ -12,6 +12,7 @@ const (
 	ct  = md.TeamCT
 	ter = md.TeamTerrorist
 	elm = md.RoundEndElimination
+	tmo = md.RoundEndTimeExpired
 )
 
 func sec(f float64) time.Duration { return time.Duration(f * float64(time.Second)) }

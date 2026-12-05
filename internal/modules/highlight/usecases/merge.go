@@ -17,6 +17,8 @@ type clip struct {
 	Candidate
 	kinds      []domain.Kind
 	start, end time.Duration
+	// base is the score of the best candidate in the clip, before any merge bonus.
+	base float64
 }
 
 // capped reports whether MaxClip applies to a kind. In a round-based match an ace, a 5K or a
@@ -56,6 +58,7 @@ func pad(c Candidate, rc *RoundContext, duration time.Duration) clip {
 	}
 	return clip{
 		Candidate: c, kinds: []domain.Kind{c.Kind}, start: start, end: max(end, start),
+		base: c.Score,
 	}
 }
 
@@ -143,6 +146,7 @@ func combine(group []clip, bonus float64) clip {
 		}
 	}
 	slices.SortStableFunc(res.kinds, func(a, b domain.Kind) int { return cmp.Compare(top[b], top[a]) })
+	res.base = best.Score
 	res.Score = best.Score + bonus*float64(len(res.kinds)-1)
 	res.Tags = uniqueSorted(res.Tags)
 	return res

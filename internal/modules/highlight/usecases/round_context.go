@@ -173,6 +173,26 @@ func (rc *RoundContext) analyze(m *md.Match, round md.Round) {
 		}
 		rc.applyDeath(ro, k)
 	}
+	rc.dropLateJoiners(ro, round)
+}
+
+// dropLateJoiners corrects the enemy count of a clutch in a round the player's team won by
+// elimination. The match builder puts a player who joined a team during the round on its
+// roster, but that player stays dead until the next round and never dies in it, so the roster
+// counts an enemy that was never there. In an elimination every enemy that was alive dies, so
+// no more enemies can have been alive than died after the moment the player was left alone. A
+// match that missed a death only makes the clutch smaller, never bigger.
+func (rc *RoundContext) dropLateJoiners(ro *roster, round md.Round) {
+	if rc.LastAlive == nil || round.Reason != md.RoundEndElimination || !rc.PlayerWon() {
+		return
+	}
+	died := map[md.Slot]bool{}
+	for _, k := range rc.Kills {
+		if k.Time >= rc.LastAlive.At && ro.team[k.Victim] == rc.Team.Opponent() {
+			died[k.Victim] = true
+		}
+	}
+	rc.LastAlive.Enemies = min(rc.LastAlive.Enemies, len(died))
 }
 
 func (rc *RoundContext) applyDeath(ro *roster, k md.Kill) {
