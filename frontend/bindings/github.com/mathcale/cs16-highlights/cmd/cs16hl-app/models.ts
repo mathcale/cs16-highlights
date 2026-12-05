@@ -34,6 +34,7 @@ export interface DemoSummary {
     "size": number;
     "modTime": number;
     "map": string;
+    "server": string;
     "durationSeconds": number;
     "truncated": boolean;
     "error"?: string;

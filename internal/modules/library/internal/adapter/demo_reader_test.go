@@ -169,3 +169,70 @@ func (s *DemoReaderSuite) TestHonoursCancellation() {
 
 	s.Require().ErrorIs(err, context.Canceled)
 }
+
+func (s *DemoReaderSuite) TestReadsServerName() {
+	loading := func(msg []byte) []fx.Frame { return []fx.Frame{fx.NetStart(0), fx.NetMsg(0, msg)} }
+	tests := []struct {
+		name string
+		demo *fx.Demo
+		want string
+	}{
+		{
+			"with directory",
+			fx.New().Segment(loading(fx.ServerInfoMsg("My Server"))...).
+				Segment(fx.Frames(3, 0, 10)...).WithDirectory(),
+			"My Server",
+		},
+		{
+			"without directory",
+			fx.New().Segment(loading(fx.ServerInfoMsg("My Server"))...).
+				Segment(fx.Frames(3, 0, 10)...),
+			"My Server",
+		},
+		{
+			"colour codes and control characters",
+			fx.New().Segment(loading(fx.ServerInfoMsg("^1[BR]^7  Dust\x01 \tOnly\xff"))...),
+			"[BR] Dust Only",
+		},
+		{"empty hostname", fx.New().Segment(loading(fx.ServerInfoMsg(""))...), ""},
+		{"no serverinfo", fx.New().Segment(fx.NetStart(0), fx.Net(0)), ""},
+		{"garbage message", fx.New().Segment(loading([]byte{11, 1, 2})...), ""},
+		{
+			"serverinfo outside the loading segment",
+			fx.New().Segment(fx.NetStart(0)).Segment(loading(fx.ServerInfoMsg("Late"))...),
+			"",
+		},
+		{
+			"unsupported net protocol",
+			fx.New().NetProtocol(47).Segment(loading(fx.ServerInfoMsg("Old"))...),
+			"",
+		},
+	}
+	for _, tt := range tests {
+		s.Run("should handle: "+tt.name, func() {
+			m, err := s.read(tt.demo.Bytes())
+
+			s.Require().NoError(err)
+			s.Equal(tt.want, m.Server)
+		})
+	}
+}
+
+func (s *DemoReaderSuite) TestServerNameSurvivesTruncation() {
+	raw := fx.New().
+		Segment(fx.NetStart(0), fx.NetMsg(0, fx.ServerInfoMsg("Cut"))).
+		Segment(fx.Frames(4, 0, 15)...).Cut(100).Bytes()
+
+	m, err := s.read(raw)
+
+	s.Require().NoError(err)
+	s.Equal("Cut", m.Server)
+	s.True(m.Truncated)
+	s.Equal(30*time.Second, m.Duration)
+}
+
+func (s *DemoReaderSuite) TestCleanServerName() {
+	s.Equal("a b", CleanServerName("  a \t b  "))
+	s.Equal("x^y", CleanServerName("x^y"))
+	s.Equal("ok^", CleanServerName("^3ok^"))
+}

@@ -35,6 +35,7 @@ func (DemoReader) Read(
 		return domain.Metadata{}, err
 	}
 	m := headerMetadata(h)
+	m.Server = readServerName(src, h)
 	if dir != nil {
 		m.HasDirectory = true
 		applyDirectory(&m, dir)

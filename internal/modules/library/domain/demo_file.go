@@ -5,7 +5,10 @@ import "time"
 // Metadata is what reading a demo yields. It is independent of the junk policy so it can be
 // cached while the policy stays configurable.
 type Metadata struct {
-	Map            string
+	Map string
+	// Server is the cleaned hostname of the server the demo was recorded on, empty when the
+	// demo has none or it could not be read.
+	Server         string
 	GameDir        string
 	DemoProtocol   int32
 	NetProtocol    int32
@@ -21,6 +24,7 @@ type DemoFile struct {
 	Size         int64
 	ModTime      time.Time
 	Map          string
+	Server       string
 	GameDir      string
 	DemoProtocol int32
 	NetProtocol  int32
@@ -41,6 +45,7 @@ func NewDemoFile(info FileInfo, m Metadata) DemoFile {
 		Size:           info.Size,
 		ModTime:        info.ModTime,
 		Map:            m.Map,
+		Server:         m.Server,
 		GameDir:        m.GameDir,
 		DemoProtocol:   m.DemoProtocol,
 		NetProtocol:    m.NetProtocol,

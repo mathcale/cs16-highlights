@@ -15,7 +15,24 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 import * as $models from "./models.js";
 
 /**
- * DefaultDir is the folder the library opens with.
+ * ChooseDemo opens the native file dialog, filtered to .dem, where the library is now. It
+ * returns an empty string when the user cancels. The demo may live outside the library folder.
+ */
+export function ChooseDemo(current: string): $CancellablePromise<string> {
+    return $Call.ByID(3190097612, current);
+}
+
+/**
+ * ChooseFolder opens the native folder dialog where the library is now and remembers the
+ * choice for the next start. It returns an empty string when the user cancels.
+ */
+export function ChooseFolder(current: string): $CancellablePromise<string> {
+    return $Call.ByID(786897923, current);
+}
+
+/**
+ * DefaultDir is the folder the library opens with: the one the user chose last when it still
+ * exists, otherwise the Steam install.
  */
 export function DefaultDir(): $CancellablePromise<string> {
     return $Call.ByID(3239165362);

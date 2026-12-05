@@ -30,12 +30,17 @@ const (
 type Frame struct {
 	kind frameKind
 	time float32
+	msg  []byte
 }
 
-func Net(t float32) Frame      { return Frame{kindNetMessage, t} }
-func NetStart(t float32) Frame { return Frame{kindNetStart, t} }
+func Net(t float32) Frame      { return Frame{kind: kindNetMessage, time: t} }
+func NetStart(t float32) Frame { return Frame{kind: kindNetStart, time: t} }
+
+// NetMsg is a network message frame that carries msg.
+func NetMsg(t float32, msg []byte) Frame { return Frame{kindNetMessage, t, msg} }
+
 func DemoStart(t float32) Frame {
-	return Frame{kindDemoStart, t}
+	return Frame{kind: kindDemoStart, time: t}
 }
 
 type segment struct {
@@ -143,7 +148,9 @@ func writeFrame(b *bytes.Buffer, f Frame, index int) {
 	if f.kind == kindDemoStart {
 		return
 	}
-	b.Write(make([]byte, netFrameSize-frameHead))
+	b.Write(make([]byte, netFrameSize-frameHead-4))
+	putInt(b, len(f.msg))
+	b.Write(f.msg)
 }
 
 func writeHead(b *bytes.Buffer, typ uint8, t float32, index int) {
@@ -176,4 +183,21 @@ func Frames(n int, start float32, step float32) []Frame {
 // Info builds the domain.FileInfo of a demo that exists only in memory.
 func Info(name string, size int64, modTime time.Time) domain.FileInfo {
 	return domain.FileInfo{Path: "/demos/" + name, Name: name, Size: size, ModTime: modTime}
+}
+
+// ServerInfoMsg encodes an svc_serverinfo message (protocol 48) with the given hostname.
+func ServerInfoMsg(hostname string) []byte {
+	var b bytes.Buffer
+	b.WriteByte(11)
+	putInt(&b, 48)
+	putInt(&b, 1)
+	putInt(&b, 0)
+	b.Write(make([]byte, 16))
+	b.Write([]byte{16, 0, 1})
+	for _, s := range []string{"cstrike", hostname, "maps/de_dust2.bsp", "mapcycle.txt"} {
+		b.WriteString(s)
+		b.WriteByte(0)
+	}
+	b.WriteByte(0)
+	return b.Bytes()
 }

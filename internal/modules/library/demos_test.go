@@ -43,11 +43,15 @@ func (s *DemoFilesSuite) TestEveryDemoGetsMetadata() {
 	got, cold := s.scan()
 	s.Require().NotEmpty(got)
 
-	var junk int
+	var junk, withServer int
 	for _, d := range got {
 		s.Empty(d.Err, d.Name)
 		s.NotEmpty(d.Map, d.Name)
 		s.Equal("cstrike", d.GameDir, d.Name)
+		s.NotContains(d.Server, "\x00", d.Name)
+		if d.Server != "" {
+			withServer++
+		}
 		if d.Junk {
 			junk++
 			continue
@@ -57,5 +61,5 @@ func (s *DemoFilesSuite) TestEveryDemoGetsMetadata() {
 	}
 
 	_, warm := s.scan()
-	s.T().Logf("demos=%d junk=%d cold=%s warm=%s", len(got), junk, cold, warm)
+	s.T().Logf("demos=%d junk=%d withServer=%d cold=%s warm=%s", len(got), junk, withServer, cold, warm)
 }
