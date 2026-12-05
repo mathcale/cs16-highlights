@@ -92,5 +92,14 @@ export default defineConfig({
     port: Number(process.env.WAILS_VITE_PORT) || 9245,
     strictPort: true,
   },
+  // The layout playground (src/playground) is a second page next to the app.
+  build: {
+    rollupOptions: {
+      input: {
+        main: resolve("index.html"),
+        playground: resolve("playground.html"),
+      },
+    },
+  },
   plugins: [react(), wails("./bindings"), xashEngine(), keepDist()],
 });
