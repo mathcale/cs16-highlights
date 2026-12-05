@@ -268,3 +268,18 @@ func (s *DetectHighlightsSuite) TestRoundWinningKillAloneIsBelowMinScore() {
 
 	s.Empty(s.run(m))
 }
+
+func (s *DetectHighlightsSuite) TestLongChainQuadTrimmedByMaxClipKeepsEveryKill() {
+	m := fx.NewMatch().Round(1, ct, elm,
+		fx.K(1, 2, 10, "ak47"), fx.K(10, 1, 6, "ak47"), fx.K(20, 1, 7, "ak47"),
+		fx.K(29, 1, 8, "ak47"), fx.K(38, 1, 9, "ak47"), fx.K(60, 2, 9, "ak47")).Build()
+
+	got := s.run(m)
+
+	s.Require().Len(got, 1)
+	s.Equal(domain.KindQuadKill, got[0].Kind)
+	s.Len(got[0].Kills, 4)
+	s.Equal(sec(30), got[0].End-got[0].Start)
+	s.LessOrEqual(got[0].Start, got[0].Kills[0].Time)
+	s.GreaterOrEqual(got[0].End, got[0].Kills[3].Time)
+}

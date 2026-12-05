@@ -21,11 +21,7 @@ func (AceRule) Evaluate(rc *RoundContext) []Candidate {
 		return nil
 	}
 	victims := uniqueVictims(rc.PlayerKills)
-	need := 5
-	if rc.EnemyStart >= 3 && rc.EnemyStart <= 5 {
-		need = rc.EnemyStart
-	}
-	if len(victims) < need {
+	if len(victims) < aceNeed(rc) {
 		return nil
 	}
 	if rc.EnemyStart > 5 {
@@ -38,6 +34,13 @@ func (AceRule) Evaluate(rc *RoundContext) []Candidate {
 	return []Candidate{{
 		Kind: domain.KindAce, Kills: victims, Score: 100, Title: "Ace", Tags: weaponTags(victims),
 	}}
+}
+
+func aceNeed(rc *RoundContext) int {
+	if rc.EnemyStart >= 3 && rc.EnemyStart <= 5 {
+		return rc.EnemyStart
+	}
+	return 5
 }
 
 func uniqueVictims(kills []md.Kill) []md.Kill {
@@ -80,9 +83,10 @@ var multiKillKinds = map[int]struct {
 // Settings.MultiKillWindow; a chain of three or more may pause up to
 // Settings.MultiKillLongWindow between kills, because a 4K in one round is a highlight even when
 // the kills are 5 to 10 seconds apart. Without rounds nothing bounds a chain, so only the
-// double window applies. Scores 20, 45 and 70. Five or more in a chain are left
-// to AceRule, except in a match without rounds, where there is no AceRule and a chain of 5 or
-// more is a "5K" (score 85).
+// double window applies. Scores 20, 45 and 70. A chain of five or more that AceRule already
+// covers is left to it. In a round-based match any other long chain yields its first four
+// kills as a 4K, so the 4K inside it is not lost. In a match without rounds there is no
+// AceRule and a chain of 5 or more is a "5K" (score 85).
 type MultiKillRule struct{}
 
 func (MultiKillRule) Evaluate(rc *RoundContext) []Candidate {
@@ -110,10 +114,13 @@ func (MultiKillRule) Evaluate(rc *RoundContext) []Candidate {
 
 func multiKill(rc *RoundContext, c []md.Kill) (Candidate, bool) {
 	if len(c) >= 5 {
-		if rc.RoundBased {
+		if !rc.RoundBased {
+			c = c[:5]
+		} else if len(uniqueVictims(c)) >= aceNeed(rc) {
 			return Candidate{}, false
+		} else {
+			c = c[:4]
 		}
-		c = c[:5]
 	}
 	mk, ok := multiKillKinds[len(c)]
 	if !ok {

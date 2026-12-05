@@ -119,8 +119,30 @@ func (s *RulesSuite) TestMultiKillRule() {
 		},
 		{
 			"triple with pauses longer than the double window",
-			[]fx.KillSpec{fx.K(10, 1, 6, "ak47"), fx.K(19.9, 1, 7, "ak47"), fx.K(29.8, 1, 8, "ak47")},
+			[]fx.KillSpec{
+				fx.K(10, 1, 6, "ak47"), fx.K(19.9, 1, 7, "ak47"), fx.K(29.8, 1, 8, "ak47"),
+			},
 			[]domain.Kind{domain.KindTripleKill}, []string{"3K with AK-47"},
+		},
+		{
+			"a pause of exactly the long window still chains",
+			[]fx.KillSpec{fx.K(10, 1, 6, "ak47"), fx.K(20, 1, 7, "ak47"), fx.K(30, 1, 8, "ak47")},
+			[]domain.Kind{domain.KindTripleKill}, []string{"3K with AK-47"},
+		},
+		{
+			"a pause just over the long window breaks the triple",
+			[]fx.KillSpec{
+				fx.K(10, 1, 6, "ak47"), fx.K(20.1, 1, 7, "ak47"), fx.K(30, 1, 8, "ak47"),
+			},
+			nil, nil,
+		},
+		{
+			"a long chain of five without an ace keeps its 4K",
+			[]fx.KillSpec{
+				fx.K(10, 1, 6, "ak47"), fx.K(19, 1, 7, "ak47"), fx.K(28, 1, 8, "ak47"),
+				fx.K(37, 1, 9, "ak47"), fx.K(46, 1, 6, "ak47"),
+			},
+			[]domain.Kind{domain.KindQuadKill}, []string{"4K with AK-47"},
 		},
 		{
 			"a slow pause inside a quad keeps the two doubles and adds the quad",
@@ -157,6 +179,18 @@ func (s *RulesSuite) TestMultiKillRule() {
 			}
 		})
 	}
+}
+
+func (s *RulesSuite) TestMultiKillLongChainKeepsTheEarliestQuad() {
+	m := fx.NewMatch().Round(1, ct, elm,
+		fx.K(10, 1, 6, "ak47"), fx.K(19, 1, 7, "ak47"), fx.K(28, 1, 8, "ak47"),
+		fx.K(37, 1, 9, "ak47"), fx.K(46, 1, 6, "ak47"), fx.K(55, 1, 7, "ak47")).Build()
+
+	got := MultiKillRule{}.Evaluate(firstContext(m))
+
+	s.Require().Len(got, 1)
+	s.Equal(domain.KindQuadKill, got[0].Kind)
+	s.Equal([]int{10, 19, 28, 37}, secondsOf(got[0].Kills, 1))
 }
 
 func (s *RulesSuite) TestMultiKillLongWindowNeedsRounds() {
@@ -265,6 +299,18 @@ func (s *RulesSuite) TestClutchAgainstOneRealEnemyAndALateJoinerIsNotAClutch() {
 	b.Match().Players = nil
 
 	s.Empty(ClutchRule{}.Evaluate(firstContext(b.Build())))
+}
+
+func (s *RulesSuite) TestClutchWhereAnEnemyDisconnectsAfterTheLastAliveIsDropped() {
+	// 1v2 becomes a 1v1 when enemy 6 disconnects without a death: only one enemy dies after
+	// the player is alone, so the clutch is shrunk, never invented.
+	m := fx.Empty().
+		AddPlayer(1, ct).AddPlayer(2, ct).AddPlayer(3, ct).
+		AddPlayer(6, ter).AddPlayer(7, ter).
+		Round(1, ct, elm,
+			fx.K(10, 6, 2, "ak47"), fx.K(11, 6, 3, "ak47"), fx.K(20, 1, 7, "ak47")).Build()
+
+	s.Empty(ClutchRule{}.Evaluate(firstContext(m)))
 }
 
 func (s *RulesSuite) TestClutchNeedsKnownTeam() {

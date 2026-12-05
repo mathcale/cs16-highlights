@@ -116,6 +116,10 @@ func runAnalyze(ctx context.Context, args []string, stdout, stderr io.Writer) in
 		_, _ = fmt.Fprintln(stderr, "analyze: expected one demo path or name")
 		return exitUsage
 	}
+	if opts.detail && !opts.json {
+		_, _ = fmt.Fprintln(stderr, "analyze: -detail needs -json")
+		return exitUsage
+	}
 
 	path := resolveDemoPath(positional[0], opts.dir)
 	out, err := match.New(match.Deps{}).AnalyzeDemo.Execute(ctx, musecases.AnalyzeInput{

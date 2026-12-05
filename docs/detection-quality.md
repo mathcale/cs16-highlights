@@ -85,18 +85,37 @@ Pre-roll (3 s) shows the target or the throw before the first kill, and the last
 - No headshot streak occurred, so HeadshotStreakMin 3 and the fast-headshot ideas from the
   reference parser are untested against real data.
 - A round with 4 kills spaced more than 10 s (one case) still has no highlight.
-- Clutch detection depends on the roster; a late joiner on the player's own team would stop
-  `LastAlive` from ever firing (no case seen).
+- Clutch detection depends on the roster. Mid-round joiners are now kept off it (commit
+  32e0b54), so a late joiner on the player's own team no longer stops `LastAlive` from firing.
+  A player who leaves or moves to spectators during the round emits no death, so the roster
+  still lists them: the clutch cap (change 2) stays for that case. It only shrinks a clutch, so
+  a 1v2 where one enemy disconnects after the player is alone is dropped, never invented.
 - Kill counts versus scoreboard frags were not re-traced (known data gap from the handoff).
 
-## Match module bugs found (not edited)
+## Match module bugs
 
-- `Round.Roster` includes players who joined a team during the round ("any slot that joined a
-  playing team"). They stay dead until the next round and never die in it, so rosters count an
-  enemy that was never alive. Evidence: STG_20261114_003730_8107 round 4 (roster 6 T, 5 T
-  deaths, the clip's first frame shows "is joining the Terrorist force") and
-  STG_20261123_235121_12672 round 2 (roster 10 CT, 9 deaths, join message in the clip). Both
-  rounds ended by elimination. Suggested fix: keep mid-round joiners off the roster, or add
-  them with a flag. The highlight module compensates only for clutches.
+- Fixed in 32e0b54: `Round.Roster` used to include players who joined a team during the
+  round. They spawn dead and stay dead until the next round, so the roster counted an enemy
+  that was never alive (STG_20261114_003730_8107 round 4, STG_20261123_235121_12672 round 2).
+  The roster now holds the players on a team at the round start broadcast; a joiner appears in
+  the next round. Unexplained survivors of a losing team in rounds won by elimination went
+  from 8% to about 2.5% of those rounds (`TestEliminationRosters`).
+- Fixed after 32e0b54: a player joining mid round makes the server resend ResetHUD and a
+  stale `RoundTimer` (35 or 70 s while the clock showed 22 or 28 s). The builder read the jump
+  as a new round without an announcement and cut the real round in two, leaving a round of
+  half a second or a few seconds whose roster was the whole server (BroThers de_c4 round 7,
+  de_cbble round 5, de_dust2 rounds 15 and 19: 10 to 14 survivors). A real round start sends
+  a `RoundTimer` of 0 right before the full time; a jump without that zero is now ignored.
+  These were the only 4 rounds with 5 or more unexplained survivors, now 0.
 - Observation, not proven: cut rounds (`Reason` 0 or 7) show rosters such as 16v15 and 16v14 on
   BroThers and naPegada, so the roster looks like every slot on a team, not who spawned.
+
+## Follow-ups from the QA pass
+
+- A chain of 5 or more kills in a round-based match that is not an ace or a 5K (a victim
+  killed twice, a short roster) was dropped whole by `MultiKillRule`, losing the 4K inside it.
+  It now yields its first four kills as a 4K (the highest kind below an ace, earliest on a tie).
+- A long-chain 4K whose padded clip exceeds `MaxClip` is trimmed from the pre-roll first and
+  keeps every kill (tested with a 28 s span).
+- The 10 s long window is inclusive: kills exactly 10 s apart chain, 10.1 s break the chain.
+- Audit rerun on the same 40 demos: 97 highlights, unchanged.
