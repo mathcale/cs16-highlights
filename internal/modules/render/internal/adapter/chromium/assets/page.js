@@ -134,7 +134,9 @@ const SEEK_TOLERANCE = 0.1;
 async function cue({ seekTo, warm, fps }) {
   const dt = 1000 / fps;
   __audioFlush();
-  run(`demo_pause 1; demo_seek ${seekTo.toFixed(3)}`);
+  // The HUD is off while the demo is replayed to the target: drawing it for every replayed
+  // frame is most of the cost of a seek (a 600 s seek takes 8 s with it, 0.7 s without).
+  run(`demo_pause 1; hud_draw 0; demo_seek ${seekTo.toFixed(3)}`);
   // demo_seek takes effect on a later engine frame, so a state read right after it still shows
   // the old position: wait for the seeking edge (or two steps) before trusting the time.
   let sawSeeking = false;
@@ -147,6 +149,7 @@ async function cue({ seekTo, warm, fps }) {
     if (stepping) __step(dt);
     await sleep(20);
   }
+  run("hud_draw 1");
   if (!stepping) {
     __setManual(true);
     while (__queued() === 0) await sleep(10);
