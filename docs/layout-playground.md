@@ -9,7 +9,7 @@ reads `format.ts` and the tokens of `styles.css`.
 
 - Dev (`make app-dev` or `npx vite`): a faint "layout playground" link sits in the bottom right
   corner of the app, or open `/playground.html`.
-- Any build: add `?playground` to the app URL, or open `/playground.html` (it is a second Vite
+- Any build: press `Ctrl+Shift+P` in the app, add `?playground` to the app URL, or open `/playground.html` (it is a second Vite
   input, so it is in the built bundle too). The production UI shows no link.
 - Keys: `1` to `5` switch concept, `Ctrl+K` opens the library palette. The concept is kept in the
   URL hash (`/playground.html#focus`). Selection, enabled clips, trims and the playhead are shared
