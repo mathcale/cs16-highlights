@@ -233,9 +233,18 @@ func (s *matchState) teamChanged(e port.TeamChanged) {
 	if e.Team.Playing() {
 		s.lastTeam[e.Slot] = e.Team
 	}
-	if s.phase == phaseOpen {
+	if s.phase == phaseOpen && s.atRoundStart(e.At()) {
 		s.rosterAdd(e.Slot, e.Team)
 	}
+}
+
+// atRoundStart tells whether a team announcement belongs to the round start broadcast, which
+// the server sends together with ResetHUD. Any later one is a player joining a playing team
+// while the round runs: that player spawns dead and stays dead until the next round, so it
+// was not alive at the start. Measured on the real demos, every later grace window only adds
+// players who never die in rounds won by elimination.
+func (s *matchState) atRoundStart(at time.Duration) bool {
+	return at <= s.rounds[len(s.rounds)-1].Start
 }
 
 // playerLeft forgets the slot's team for rosters: the next occupant announces its own. The last

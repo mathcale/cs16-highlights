@@ -304,3 +304,108 @@ func BenchmarkAnalyzeLargestDemo(b *testing.B) {
 		}
 	}
 }
+
+// leaveTap records, per match with playback (the position Match.Index uses), when each slot's
+// player disconnected or moved to spectators or off every team.
+type leaveTap struct {
+	inner   port.EventSource
+	leaves  []map[domain.Slot][]time.Duration
+	playing bool
+}
+
+func (t *leaveTap) Stream(ctx context.Context, path string, yield func(port.Event) error) error {
+	t.leaves, t.playing = nil, false
+	return t.inner.Stream(ctx, path, func(ev port.Event) error {
+		switch e := ev.(type) {
+		case port.MatchStarted:
+			t.playing = false
+		case port.PlaybackStarted:
+			t.playing = true
+			t.leaves = append(t.leaves, map[domain.Slot][]time.Duration{})
+		case port.PlayerLeft:
+			t.leave(e.Slot, e.At())
+		case port.TeamChanged:
+			if !e.Team.Playing() {
+				t.leave(e.Slot, e.At())
+			}
+		}
+		return yield(ev)
+	})
+}
+
+func (t *leaveTap) leave(slot domain.Slot, at time.Duration) {
+	if t.playing {
+		m := t.leaves[len(t.leaves)-1]
+		m[slot] = append(m[slot], at)
+	}
+}
+
+func (l *leaveTap) leftDuring(match int, slot domain.Slot, r domain.Round) bool {
+	if match >= len(l.leaves) {
+		return false
+	}
+	for _, at := range l.leaves[match][slot] {
+		if at >= r.Start && at <= r.End+time.Second {
+			return true
+		}
+	}
+	return false
+}
+
+// TestEliminationRosters checks that a round won by elimination has no player of the losing
+// team who was never killed. Two causes are legitimate and excused: a player who disconnected
+// or left the teams during the round (the roster keeps who was alive at the start; moving to
+// spectators emits no death), and the first round of a
+// match, where the recorder joined mid round and the players already dead are unknowable.
+// A small remainder (about 3% of the rounds) has no signal in the stream we decode: a slot that
+// stays on a team without ever dying in a round the other team won by elimination, for
+// example a player parked on the class menu. It is tolerated up to 4% of the rounds; before
+// mid round joiners were kept off the roster it was 8%.
+func (s *RealDemosSuite) TestEliminationRosters() {
+	paths, err := filepath.Glob(filepath.Join(s.dir, "*.dem"))
+	s.Require().NoError(err)
+	s.Require().NotEmpty(paths)
+
+	tap := &leaveTap{inner: goldsrc.New(nil)}
+	uc := usecases.NewAnalyzeDemoUseCase(tap)
+	var rounds, excused, firstRounds, bad int
+	for _, p := range paths {
+		name := filepath.Base(p)
+		out, err := uc.Execute(context.Background(), usecases.AnalyzeInput{Path: p})
+		s.Require().NoError(err, name)
+		for i := range out.Matches {
+			m := &out.Matches[i]
+			died := map[int]map[domain.Slot]bool{}
+			for _, k := range m.Kills {
+				if died[k.Round] == nil {
+					died[k.Round] = map[domain.Slot]bool{}
+				}
+				died[k.Round][k.Victim] = true
+			}
+			for pos, r := range m.Rounds {
+				if r.Reason != domain.RoundEndElimination {
+					continue
+				}
+				rounds++
+				for _, e := range r.Roster {
+					if e.Team != r.Winner.Opponent() || died[r.Number][e.Slot] {
+						continue
+					}
+					switch {
+					case pos == 0:
+						firstRounds++
+					case tap.leftDuring(m.Index, e.Slot, r):
+						excused++
+					default:
+						bad++
+						s.T().Logf("%s #%d round %d: slot %d of %s never died", name, m.Index,
+							r.Number, e.Slot, e.Team)
+					}
+				}
+			}
+		}
+	}
+	s.T().Logf("elimination rounds=%d survivors excused: left=%d first round=%d; "+
+		"unexplained=%d", rounds, excused, firstRounds, bad)
+	s.LessOrEqual(bad*100, rounds*4, "unexplained survivors of a losing team")
+}

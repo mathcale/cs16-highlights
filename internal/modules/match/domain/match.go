@@ -79,7 +79,8 @@ type Round struct {
 	Winner Team
 	Reason RoundEnd
 	// Roster is who played the round: every slot on a playing team at the round start, plus
-	// any slot that joined a playing team or took part in a kill during the round.
+	// any slot that took part in a kill during the round. A slot that joined a playing team once
+	// the round was running spawns dead, so it is not listed until the next round.
 	Roster []RosterEntry
 }
 

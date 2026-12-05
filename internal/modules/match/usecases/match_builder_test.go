@@ -259,11 +259,56 @@ func (s *MatchBuilderSuite) TestRoster() {
 		s.Equal(domain.Slot(7), m.Rounds[1].Roster[5].Slot)
 	})
 
-	s.Run("should add a slot that joins a playing team during the round", func() {
+	s.Run("should leave out a slot that joins a playing team during the round", func() {
 		m := s.one(s.live().
 			Player(11, "late", domain.TeamSpectator).
-			RoundStart(1).Team(10, 11, ter).End(20, ct, domain.RoundEndElimination).Finish(30))
+			RoundStart(1).Team(10, 11, ter).Kill(12, 1, 6, "ak47").
+			End(20, ct, domain.RoundEndElimination).Finish(30))
+		s.Equal(tenRoster(), m.Rounds[0].Roster)
+	})
+
+	s.Run("should list a mid round joiner in the next round", func() {
+		m := s.one(s.live().
+			Player(11, "late", domain.TeamSpectator).
+			RoundStart(1).Team(10, 11, ter).End(20, ct, domain.RoundEndElimination).
+			RoundStart(25).End(40, ct, domain.RoundEndElimination).Finish(50))
+		s.Len(m.Rounds[0].Roster, 10)
+		s.Require().Len(m.Rounds[1].Roster, 11)
+		s.Equal(domain.RosterEntry{Slot: 11, Team: ter}, m.Rounds[1].Roster[10])
+	})
+
+	s.Run("should keep a joiner announced with the round start broadcast", func() {
+		m := s.one(s.live().
+			Player(11, "late", domain.TeamSpectator).
+			RoundStart(1).Team(1.03, 11, ter).End(20, ct, domain.RoundEndElimination).
+			Finish(30))
 		s.Equal(domain.RosterEntry{Slot: 11, Team: ter}, m.Rounds[0].Roster[10])
+	})
+
+	s.Run("should keep the start team of a slot that switches team during the round", func() {
+		m := s.one(s.live().
+			RoundStart(1).Team(10, 6, ct).End(20, ter, domain.RoundEndElimination).
+			RoundStart(25).End(40, ct, domain.RoundEndElimination).Finish(50))
+		s.Equal(tenRoster(), m.Rounds[0].Roster)
+		s.Contains(m.Rounds[1].Roster, domain.RosterEntry{Slot: 6, Team: ct})
+	})
+
+	s.Run("should follow a team switch made between rounds", func() {
+		m := s.one(s.live().
+			RoundStart(1).End(20, ct, domain.RoundEndElimination).
+			Team(22, 6, ct).Team(22, 1, ter).
+			RoundStart(25).End(40, ct, domain.RoundEndElimination).Finish(50))
+		s.Equal(tenRoster(), m.Rounds[0].Roster)
+		s.Contains(m.Rounds[1].Roster, domain.RosterEntry{Slot: 6, Team: ct})
+		s.Contains(m.Rounds[1].Roster, domain.RosterEntry{Slot: 1, Team: ter})
+		s.Len(m.Rounds[1].Roster, 10)
+	})
+
+	s.Run("should apply a team switch announced right after the round start signal", func() {
+		m := s.one(s.live().
+			RoundStart(25).Team(25.03, 6, ct).End(40, ct, domain.RoundEndElimination).
+			Finish(50))
+		s.Contains(m.Rounds[0].Roster, domain.RosterEntry{Slot: 6, Team: ct})
 	})
 
 	s.Run("should add kill participants missing from the roster", func() {
