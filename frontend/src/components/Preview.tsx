@@ -4,7 +4,7 @@ import { previewEngine, type PlayState } from "../preview/engine";
 import { debugLog } from "../preview/log";
 import { seekPending, seekPreview } from "../preview/seeker";
 import { PreviewError } from "../preview/support";
-import { setCursor, useStore } from "../store";
+import { setCursor, setVolume, useStore } from "../store";
 
 type Phase =
   | { name: "loading"; message: string }
@@ -20,6 +20,8 @@ export function Preview({ duration }: { duration: number }) {
   const seek = useStore((s) => s.seek);
   const cursor = useStore((s) => s.cursor);
   const seeking = useStore((s) => s.seeking);
+  const seekProgress = useStore((s) => s.seekProgress);
+  const volume = useStore((s) => s.volume);
 
   const [phase, setPhase] = useState<Phase>({ name: "loading", message: "Starting" });
   const [play, setPlay] = useState<PlayState | null>(null);
@@ -30,6 +32,8 @@ export function Preview({ duration }: { duration: number }) {
   const pendingSeek = useRef<number | null>(null);
   const handledSeek = useRef(seek.n);
   const dragging = useRef(false);
+
+  useEffect(() => previewEngine.setVolume(volume), [volume]);
 
   // The engine owns its canvas; this panel only hosts it while mounted.
   useEffect(() => {
@@ -172,7 +176,9 @@ export function Preview({ duration }: { duration: number }) {
         )}
         {ready && seeking && (
           <div className="preview-seeking" role="status">
-            Seeking...
+            {seekProgress > 0 && seekProgress < 1
+              ? `Seeking ${Math.round(seekProgress * 100)}%`
+              : "Seeking..."}
           </div>
         )}
         {phase.name === "error" && (
@@ -233,6 +239,25 @@ export function Preview({ duration }: { duration: number }) {
         <p className="readout" aria-live="off">
           <span>{clockFine(shown)}</span> / {clock(length)}
         </p>
+        <label className="volume" data-tip={`Volume ${Math.round(volume * 100)}%`}>
+          <svg viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M2 6h3l4-3v10l-4-3H2z" />
+            {volume > 0 && <path d="M11 5.5a3.5 3.5 0 0 1 0 5" />}
+            {volume > 0.5 && <path d="M12.5 3.5a6 6 0 0 1 0 9" />}
+          </svg>
+          <input
+            type="range"
+            className="volume-range"
+            aria-label="Volume"
+            min={0}
+            max={1}
+            step={0.05}
+            value={volume}
+            aria-valuetext={`${Math.round(volume * 100)}%`}
+            style={{ "--fill": `${volume * 100}%` } as React.CSSProperties}
+            onChange={(e) => setVolume(Number(e.currentTarget.value))}
+          />
+        </label>
       </div>
     </section>
   );

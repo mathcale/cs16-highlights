@@ -65,11 +65,13 @@ export function weaponName(weapon: string): string {
   return weapon.replace(/^weapon_/, "");
 }
 
+// m:ss.s, or h:mm:ss.s past an hour. Rounded to tenths first, so 599.96 is 10:00.0, not 9:60.0.
 export function clockFine(seconds: number): string {
-  const t = Math.max(0, seconds);
-  const m = Math.floor(t / 60);
-  const s = t - m * 60;
-  return `${m}:${s.toFixed(1).padStart(4, "0")}`;
+  const tenths = Math.round(Math.max(0, seconds) * 10);
+  const h = Math.floor(tenths / 36000);
+  const m = Math.floor((tenths % 36000) / 600);
+  const s = `${String(Math.floor((tenths % 600) / 10)).padStart(2, "0")}.${tenths % 10}`;
+  return h > 0 ? `${h}:${String(m).padStart(2, "0")}:${s}` : `${m}:${s}`;
 }
 
 // "about 45s left" for a render; empty while the estimate is not known yet.

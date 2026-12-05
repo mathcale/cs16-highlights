@@ -116,10 +116,50 @@ input {
   font-weight: 650;
 }
 
-.folder {
-  overflow: hidden;
-  color: var(--ink-3);
+.library-source {
+  display: flex;
+  gap: 0.4rem;
+  min-width: 0;
+}
+
+.library-source .btn {
+  white-space: nowrap;
+}
+
+.library-head .btn svg {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 auto;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.library-head .spin {
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.library-source .folder {
+  flex: 1 1 auto;
+  justify-content: flex-start;
+  gap: 0.4rem;
+  min-width: 0;
+  color: var(--ink-2);
   font-size: 0.8125rem;
+}
+
+/* Long paths keep their end (the folder name) and lose their start. */
+.folder-path {
+  overflow: hidden;
+  min-width: 0;
   text-overflow: ellipsis;
   white-space: nowrap;
   direction: rtl;
@@ -170,7 +210,19 @@ input {
 }
 
 .demo-duration {
+  grid-column: 2;
+  grid-row: 1;
   color: var(--ink-2);
+  white-space: nowrap;
+}
+
+.demo-server {
+  grid-column: 1 / -1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--ink-2);
+  font-size: 0.8125rem;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
@@ -485,13 +537,15 @@ input {
   opacity: 0.45;
 }
 
-.preview-seek::-webkit-slider-runnable-track {
+.preview-seek::-webkit-slider-runnable-track,
+.volume-range::-webkit-slider-runnable-track {
   height: 6px;
   background: linear-gradient(to right, var(--accent) var(--fill, 0%), var(--surface-3) var(--fill, 0%));
   border-radius: 3px;
 }
 
-.preview-seek::-webkit-slider-thumb {
+.preview-seek::-webkit-slider-thumb,
+.volume-range::-webkit-slider-thumb {
   width: 14px;
   height: 14px;
   margin-top: -4px;
@@ -502,24 +556,61 @@ input {
   -webkit-appearance: none;
 }
 
-.preview-seek::-moz-range-track {
+.preview-seek::-moz-range-track,
+.volume-range::-moz-range-track {
   height: 6px;
   background: var(--surface-3);
   border-radius: 3px;
 }
 
-.preview-seek::-moz-range-progress {
+.preview-seek::-moz-range-progress,
+.volume-range::-moz-range-progress {
   height: 6px;
   background: var(--accent);
   border-radius: 3px;
 }
 
-.preview-seek::-moz-range-thumb {
+.preview-seek::-moz-range-thumb,
+.volume-range::-moz-range-thumb {
   width: 14px;
   height: 14px;
   background: var(--ink);
   border: 0;
   border-radius: 50%;
+}
+
+.volume {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--ink-3);
+}
+
+.volume svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.volume-range {
+  width: 5.5rem;
+  height: 1.5rem;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+@media (max-width: 720px) {
+  .volume-range {
+    width: 3.5rem;
+  }
 }
 
 .readout {

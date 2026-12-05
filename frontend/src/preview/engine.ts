@@ -21,6 +21,8 @@ export type PlayState = {
   playing: boolean;
 };
 
+export type SeekSession = { paused: boolean; length: number };
+
 export type LoadOptions = {
   path: string;
   onProgress: (message: string) => void;
@@ -39,6 +41,14 @@ const PLAY_TIMEOUT_MS = 90_000;
 const RETRY_PLAY_MS = 4_000;
 const POLL_MS = 50;
 const REDRAW_MS = 80;
+// Demo seconds per seek step: about 150 ms of engine work with the HUD off, so the window
+// still repaints between steps.
+const SEEK_STEP = 120;
+const SEEK_POLL_MS = 16;
+const SEEK_STEP_TIMEOUT_MS = 10_000;
+// A target this little behind the current time is treated as reached instead of replaying
+// the whole demo from the start.
+const SEEK_BACK_SLACK = 0.05;
 const ENGINE_LOG_LINES = 200;
 
 // One engine instance lives for the whole app. The canvas is created here, not by React, so it
@@ -51,6 +61,8 @@ class PreviewEngine {
   private loadedPath = "";
   private lastMap = "";
   private menuUp = false;
+  private volume = 1;
+  private seekSession: SeekSession | null = null;
 
   constructor() {
     this.canvas.width = 1280;
@@ -136,7 +148,7 @@ class PreviewEngine {
     while (isCurrent()) {
       const s = this.xash?.demoState();
       if (s?.playing && s.length > 0) {
-        this.xash!.Cmd_ExecuteString("demo_pause 1");
+        this.xash!.Cmd_ExecuteString(`demo_pause 1; volume ${this.volume.toFixed(2)}`);
         return;
       }
       // +playdemo on the command line runs before the client is ready and is dropped, so the
@@ -171,21 +183,68 @@ class PreviewEngine {
     this.xash?.Cmd_ExecuteString("demo_pause 1");
   }
 
-  // Seeks and keeps the paused or playing state it had. A paused engine does not draw the new
-  // position, so it runs at a crawl for a couple of frames to render one, then pauses again.
-  async seek(seconds: number) {
+  // A seek is done in steps (beginSeek, seekStep..., endSeek) because demo_seek re-simulates
+  // the demo on the main thread at about 10 ms per demo second, and a backward seek replays
+  // from the start. One big demo_seek froze the window for up to a minute on long demos; steps
+  // of SEEK_STEP seconds keep it responsive, let a newer target take over, and show progress.
+  // Sound is muted for the whole seek, otherwise the stalled audio buffer loops and buzzes, and
+  // the HUD is not drawn: drawing it for every replayed frame is most of the cost (a 600 s
+  // seek takes 8 s with it and 0.7 s without).
+  beginSeek(): SeekSession | null {
     const s = this.state();
-    if (!s) return;
-    const t = Math.min(Math.max(0, seconds), Math.max(0, s.length - 0.05));
-    if (!s.paused) {
-      this.xash?.Cmd_ExecuteString(`demo_seek ${t.toFixed(3)}; demo_pause 0`);
-      return;
+    if (!s) return null;
+    this.seekSession = { paused: s.paused, length: s.length };
+    this.xash?.Cmd_ExecuteString("volume 0; hud_draw 0; sys_timescale 0.01; demo_pause 0");
+    return this.seekSession;
+  }
+
+  // Moves one step towards target and resolves once the engine is there. Going backward
+  // restarts the demo, which is cheap; the replay to the target is then done forward in steps.
+  async seekStep(target: number): Promise<{ at: number; done: boolean }> {
+    const s = this.state();
+    const session = this.seekSession;
+    if (!s || !session) return { at: target, done: true };
+    const goal = clampTime(target, session.length);
+    let from = s.time;
+    if (goal < from - SEEK_BACK_SLACK) {
+      await this.runSeek(0);
+      from = 0;
     }
-    this.xash?.Cmd_ExecuteString(`demo_seek ${t.toFixed(3)}; sys_timescale 0.01; demo_pause 0`);
+    const to = goal - from > SEEK_STEP ? from + SEEK_STEP : goal;
+    await this.runSeek(to);
+    return { at: to, done: to === goal };
+  }
+
+  // Restores what the seek changed. A paused engine does not draw the new position, so it runs
+  // at a crawl for a moment to render one frame before pausing again.
+  async endSeek() {
+    const session = this.seekSession;
+    this.seekSession = null;
+    if (!session) return;
+    this.xash?.Cmd_ExecuteString("hud_draw 1");
     try {
-      await sleep(REDRAW_MS);
+      if (session.paused) await sleep(REDRAW_MS);
     } finally {
-      this.xash?.Cmd_ExecuteString("demo_pause 1; sys_timescale 1");
+      this.xash?.Cmd_ExecuteString(
+        `${session.paused ? "demo_pause 1; " : ""}sys_timescale 1; volume ${this.volume.toFixed(2)}`,
+      );
+    }
+  }
+
+  setVolume(volume: number) {
+    this.volume = volume;
+    if (!this.seekSession) this.xash?.Cmd_ExecuteString(`volume ${volume.toFixed(2)}`);
+  }
+
+  private async runSeek(to: number) {
+    this.xash?.Cmd_ExecuteString(`demo_seek ${to.toFixed(3)}`);
+    const started = performance.now();
+    await sleep(0);
+    while (performance.now() - started < SEEK_STEP_TIMEOUT_MS) {
+      const s = this.xash?.demoState();
+      if (!s || this.xash?.exited) return;
+      if (!s.seeking && Math.abs(s.time - to) < 1) return;
+      await sleep(SEEK_POLL_MS);
     }
   }
 
@@ -234,6 +293,7 @@ function mirrorWads(fs: EngineFs) {
   }
 }
 
+const clampTime = (t: number, length: number) => Math.min(Math.max(0, t), Math.max(0, length - 0.05));
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 

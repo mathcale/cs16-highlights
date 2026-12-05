@@ -89,10 +89,21 @@ type State = {
   zoom: number;
   preset: string;
   seeking: boolean;
+  seekProgress: number;
+  volume: number;
   render: RenderUi;
   queue: RenderJob[];
   music: Music;
 };
+
+// The preview volume, 0 to 1. The engine plays loud at its own default, so it starts at half.
+const VOLUME_KEY = "cs16hl.previewVolume";
+const DEFAULT_VOLUME = 0.5;
+
+function loadVolume(): number {
+  const v = Number(localStorage.getItem(VOLUME_KEY));
+  return localStorage.getItem(VOLUME_KEY) !== null && v >= 0 && v <= 1 ? v : DEFAULT_VOLUME;
+}
 
 let state: State = {
   dir: "",
@@ -112,6 +123,8 @@ let state: State = {
   zoom: 1,
   preset: PRESETS[0].id,
   seeking: false,
+  seekProgress: 0,
+  volume: loadVolume(),
   render: { starting: false, notice: "" },
   queue: [],
   music: { path: "", volume: DEFAULT_MUSIC_VOLUME },
@@ -161,10 +174,38 @@ export async function scan(dir: string = state.dir) {
   }
 }
 
+// chooseFolder asks for a demo folder with the native dialog and rescans it. Cancelling does
+// nothing. The folder is remembered by the backend for the next start.
+export async function chooseFolder() {
+  try {
+    const dir = await LibraryService.ChooseFolder(state.dir);
+    if (dir) await scan(dir);
+  } catch (err) {
+    set({ scanError: message(err) });
+  }
+}
+
+// chooseDemo asks for one .dem file, even outside the current folder, and opens it.
+export async function chooseDemo() {
+  try {
+    const path = await LibraryService.ChooseDemo(state.dir);
+    if (path) await openDemo(path);
+  } catch (err) {
+    set({ scanError: message(err) });
+  }
+}
+
 export const setFilter = (filter: string) => set({ filter });
 export const setDrawer = (drawerOpen: boolean) => set({ drawerOpen });
 export const setPreset = (preset: string) => set({ preset });
-export const setSeeking = (seeking: boolean) => set({ seeking });
+export const setSeeking = (seeking: boolean) => set({ seeking, seekProgress: 0 });
+export const setSeekProgress = (seekProgress: number) => set({ seekProgress });
+
+export function setVolume(volume: number) {
+  const v = Math.min(1, Math.max(0, volume));
+  localStorage.setItem(VOLUME_KEY, String(v));
+  set({ volume: v });
+}
 // The cursor is UI state: it moves the moment the user clicks, long before the engine has
 // finished seeking. The preview only reports its own time through setCursor while playing.
 // requestSeek also asks the preview to jump there.
