@@ -27,6 +27,7 @@ type analyzeOptions struct {
 	player   string
 	minScore float64
 	json     bool
+	detail   bool
 }
 
 type analyzedMatch struct {
@@ -36,7 +37,9 @@ type analyzedMatch struct {
 	Rounds     int                  `json:"rounds"`
 	Player     playerJSON           `json:"player"`
 	Kills      int                  `json:"kills"`
+	RoundBased bool                 `json:"roundBased"`
 	Highlights []highlightJSON      `json:"highlights"`
+	Detail     *detailJSON          `json:"detail,omitempty"`
 	Warnings   []string             `json:"warnings,omitempty"`
 	match      *mdomain.Match       `json:"-"`
 	raw        []hldomain.Highlight `json:"-"`
@@ -58,6 +61,37 @@ type highlightJSON struct {
 	Kills   int      `json:"kills"`
 	Tags    []string `json:"tags,omitempty"`
 	Weapons []string `json:"weapons"`
+	Kinds   []string `json:"kinds,omitempty"`
+	// KillTimes is filled by -detail.
+	KillTimes []float64 `json:"killTimes,omitempty"`
+}
+
+type detailJSON struct {
+	Rounds []roundJSON `json:"rounds"`
+	Kills  []killJSON  `json:"kills"`
+}
+
+type roundJSON struct {
+	Number  int     `json:"number"`
+	Start   float64 `json:"start"`
+	End     float64 `json:"end"`
+	Winner  string  `json:"winner"`
+	Reason  int     `json:"reason"`
+	Team    string  `json:"team"`
+	Allies  int     `json:"allies"`
+	Enemies int     `json:"enemies"`
+}
+
+type killJSON struct {
+	Time     float64 `json:"time"`
+	Round    int     `json:"round"`
+	Killer   int     `json:"killer"`
+	Victim   int     `json:"victim"`
+	KTeam    string  `json:"kTeam"`
+	VTeam    string  `json:"vTeam"`
+	Weapon   string  `json:"weapon"`
+	Headshot bool    `json:"headshot"`
+	Mine     bool    `json:"mine"`
 }
 
 func runAnalyze(ctx context.Context, args []string, stdout, stderr io.Writer) int {
@@ -70,6 +104,7 @@ func runAnalyze(ctx context.Context, args []string, stdout, stderr io.Writer) in
 	fs.Float64Var(&opts.minScore, "min-score", -1,
 		"drop highlights below this score (default: the detector's own minimum)")
 	fs.BoolVar(&opts.json, "json", false, "print JSON instead of a table")
+	fs.BoolVar(&opts.detail, "detail", false, "with -json, add rounds, kills and kill times")
 	positional, err := parseInterspersed(fs, args)
 	if err != nil {
 		if errors.Is(err, flag.ErrHelp) {
@@ -147,7 +182,11 @@ func detect(
 		if err != nil {
 			return nil, fmt.Errorf("match %d (%s): %w", m.Index, m.Map, err)
 		}
-		results = append(results, newAnalyzedMatch(m, slot, found))
+		am := newAnalyzedMatch(m, slot, found)
+		if opts.detail {
+			addDetail(&am, m, slot)
+		}
+		results = append(results, am)
 	}
 	return results, nil
 }
@@ -184,6 +223,7 @@ func newAnalyzedMatch(m *mdomain.Match, slot mdomain.Slot, hs []hldomain.Highlig
 		Rounds:     len(m.Rounds),
 		Player:     playerJSON{Slot: int(slot), Name: p.Name},
 		Kills:      kills,
+		RoundBased: m.RoundBased,
 		Highlights: make([]highlightJSON, 0, len(hs)),
 		Warnings:   m.Warnings,
 		match:      m,
@@ -201,9 +241,52 @@ func newAnalyzedMatch(m *mdomain.Match, slot mdomain.Slot, hs []hldomain.Highlig
 			Kills:   len(h.Kills),
 			Tags:    h.Tags,
 			Weapons: weapons(h.Kills),
+			Kinds:   kindNames(h.Kinds),
 		})
 	}
 	return out
+}
+
+func kindNames(kinds []hldomain.Kind) []string {
+	out := make([]string, 0, len(kinds))
+	for _, k := range kinds {
+		out = append(out, string(k))
+	}
+	return out
+}
+
+func addDetail(am *analyzedMatch, m *mdomain.Match, slot mdomain.Slot) {
+	d := &detailJSON{}
+	for _, r := range m.Rounds {
+		team := teamOf(r, slot)
+		d.Rounds = append(d.Rounds, roundJSON{
+			Number: r.Number, Start: r.Start.Seconds(), End: r.End.Seconds(),
+			Winner: r.Winner.String(), Reason: int(r.Reason), Team: team.String(),
+			Allies: r.TeamSize(team), Enemies: r.TeamSize(team.Opponent()),
+		})
+	}
+	for _, k := range m.Kills {
+		d.Kills = append(d.Kills, killJSON{
+			Time: k.Time.Seconds(), Round: k.Round, Killer: int(k.Killer), Victim: int(k.Victim),
+			KTeam: k.KillerTeam.String(), VTeam: k.VictimTeam.String(), Weapon: k.Weapon,
+			Headshot: k.Headshot, Mine: k.Killer == slot,
+		})
+	}
+	am.Detail = d
+	for i, h := range am.raw {
+		for _, k := range h.Kills {
+			am.Highlights[i].KillTimes = append(am.Highlights[i].KillTimes, k.Time.Seconds())
+		}
+	}
+}
+
+func teamOf(r mdomain.Round, slot mdomain.Slot) mdomain.Team {
+	for _, e := range r.Roster {
+		if e.Slot == slot {
+			return e.Team
+		}
+	}
+	return mdomain.TeamUnassigned
 }
 
 func weapons(kills []mdomain.Kill) []string {
