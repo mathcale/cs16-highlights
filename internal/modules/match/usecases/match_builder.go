@@ -41,8 +41,11 @@ const (
 //     are kept, because public servers restart often and the play before a restart is real;
 //     the restart times are listed in Match.Restarts. Round numbers keep counting (they are the
 //     position in Match.Rounds) so a kill's round is never ambiguous.
-//   - A RoundTimer that jumps up in a round that already has kills means a new round started
-//     without an announcement: the old one is closed with RoundEndUnknown.
+//   - A RoundTimer that jumps up in a round that already has kills, right after a RoundTimer of
+//     zero seconds (the pair a real round start sends), means a new round started without an
+//     announcement: the old one is closed with RoundEndUnknown. A jump without that zero is a
+//     player joining mid round: the server resends the clock with a stale value and the
+//     countdown goes on from where it was.
 type MatchBuilder struct {
 	path     string
 	matches  []domain.Match
@@ -68,6 +71,8 @@ type matchState struct {
 	phase      roundPhase
 	roundKills int
 	lastTimer  int
+	zeroTimer  time.Duration
+	hasZero    bool
 	lastEnd    time.Duration
 	lastSource port.RoundEndSource
 	lastAt     time.Duration
@@ -115,7 +120,7 @@ func (b *MatchBuilder) Apply(ev port.Event) {
 	case port.Kill:
 		s.kill(e)
 	case port.RoundTimer:
-		s.roundSignal(e.At(), e.Seconds)
+		s.roundTimer(e)
 	case port.ResetHUD:
 		s.roundSignal(e.At(), 0)
 	case port.RoundEnded:
@@ -294,6 +299,13 @@ func (s *matchState) closeRound(at time.Duration, winner domain.Team, reason dom
 	s.phase, s.lastEnd = phaseBetween, r.End
 }
 
+func (s *matchState) roundTimer(e port.RoundTimer) {
+	if e.Seconds == 0 {
+		s.zeroTimer, s.hasZero = e.At(), true
+	}
+	s.roundSignal(e.At(), e.Seconds)
+}
+
 func (s *matchState) roundSignal(at time.Duration, seconds int) {
 	if !s.playing {
 		return
@@ -302,7 +314,8 @@ func (s *matchState) roundSignal(at time.Duration, seconds int) {
 	case phaseIdle, phaseBetween, phaseReset:
 		s.openRound(at)
 	case phaseOpen:
-		clockUp := seconds > 0 && s.lastTimer > 0 && seconds > s.lastTimer+1
+		clockUp := seconds > 0 && s.lastTimer > 0 && seconds > s.lastTimer+1 &&
+			s.hasZero && at-s.zeroTimer <= time.Second
 		if clockUp && s.roundKills > 0 {
 			s.closeRound(at, domain.TeamUnassigned, domain.RoundEndUnknown)
 			s.openRound(at)

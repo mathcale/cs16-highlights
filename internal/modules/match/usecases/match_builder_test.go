@@ -160,7 +160,7 @@ func (s *MatchBuilderSuite) TestRounds() {
 	s.Run("should split a round when the clock jumps up without an end", func() {
 		m := s.one(s.live().
 			RoundStart(1).Kill(10, 1, 6, "ak47").Timer(30, 55).
-			Timer(60, fx.RoundTime).Kill(70, 1, 7, "ak47").
+			Timer(60, 0).Timer(60, fx.RoundTime).Kill(70, 1, 7, "ak47").
 			End(80, ct, domain.RoundEndElimination).Finish(90))
 
 		s.Require().Len(m.Rounds, 2)
@@ -169,6 +169,17 @@ func (s *MatchBuilderSuite) TestRounds() {
 		s.Equal(fx.Sec(60), m.Rounds[0].End)
 		s.Equal(fx.Sec(60), m.Rounds[1].Start)
 		s.Equal([]int{1, 2}, []int{m.Kills[0].Round, m.Kills[1].Round})
+	})
+
+	s.Run("should not split on a clock that jumps up without the zero of a round start", func() {
+		m := s.one(s.live().
+			RoundStart(1).Kill(10, 1, 6, "ak47").Timer(30, 55).
+			ResetHUD(60).Timer(60, 70).Timer(60, 70).Timer(61, 54).Kill(70, 1, 7, "ak47").
+			End(80, ct, domain.RoundEndElimination).Finish(90))
+
+		s.Len(m.Rounds, 1)
+		s.Equal(domain.RoundEndElimination, m.Rounds[0].Reason)
+		s.Equal(fx.Sec(80), m.Rounds[0].End)
 	})
 
 	s.Run("should not split on respawns or a falling clock", func() {
@@ -283,6 +294,22 @@ func (s *MatchBuilderSuite) TestRoster() {
 			RoundStart(1).Team(1.03, 11, ter).End(20, ct, domain.RoundEndElimination).
 			Finish(30))
 		s.Equal(domain.RosterEntry{Slot: 11, Team: ter}, m.Rounds[0].Roster[10])
+	})
+
+	s.Run("should keep a joiner announced right after ResetHUD at the same instant", func() {
+		m := s.one(s.live().
+			Player(11, "late", domain.TeamSpectator).
+			ResetHUD(1).Team(1, 11, ter).End(20, ct, domain.RoundEndElimination).Finish(30))
+		s.Equal(domain.RosterEntry{Slot: 11, Team: ter}, m.Rounds[0].Roster[10])
+		s.Equal(time.Second, m.Rounds[0].Start)
+	})
+
+	s.Run("should keep a joiner announced right before ResetHUD at the same instant", func() {
+		m := s.one(s.live().
+			Player(11, "late", domain.TeamSpectator).
+			Team(1, 11, ter).ResetHUD(1).End(20, ct, domain.RoundEndElimination).Finish(30))
+		s.Equal(domain.RosterEntry{Slot: 11, Team: ter}, m.Rounds[0].Roster[10])
+		s.Equal(time.Second, m.Rounds[0].Start)
 	})
 
 	s.Run("should keep the start team of a slot that switches team during the round", func() {

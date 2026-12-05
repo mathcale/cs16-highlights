@@ -357,10 +357,14 @@ func (l *leaveTap) leftDuring(match int, slot domain.Slot, r domain.Round) bool 
 // or left the teams during the round (the roster keeps who was alive at the start; moving to
 // spectators emits no death), and the first round of a
 // match, where the recorder joined mid round and the players already dead are unknowable.
-// A small remainder (about 3% of the rounds) has no signal in the stream we decode: a slot that
-// stays on a team without ever dying in a round the other team won by elimination, for
-// example a player parked on the class menu. It is tolerated up to 4% of the rounds; before
-// mid round joiners were kept off the roster it was 8%.
+// A small remainder has no signal in the stream we decode: a slot that stays on a team without
+// ever dying in a round the other team won by elimination, for example a player parked on the
+// class menu. The test counts rounds (not survivor slots) with such a survivor and tolerates
+// 2.5% of the elimination rounds (measured 2.48%; 8% before mid round joiners were kept off
+// the roster). Rounds with 5 or more of them are not that remainder but a misread round
+// boundary, so at most 2 are tolerated (measured 0). They used to be 4: a player joining mid
+// round makes the server resend ResetHUD and a stale RoundTimer, which looked like a new round
+// and cut the real one in two.
 func (s *RealDemosSuite) TestEliminationRosters() {
 	paths, err := filepath.Glob(filepath.Join(s.dir, "*.dem"))
 	s.Require().NoError(err)
@@ -368,7 +372,7 @@ func (s *RealDemosSuite) TestEliminationRosters() {
 
 	tap := &leaveTap{inner: goldsrc.New(nil)}
 	uc := usecases.NewAnalyzeDemoUseCase(tap)
-	var rounds, excused, firstRounds, bad int
+	var rounds, excused, firstRounds, badRounds, heavyRounds int
 	for _, p := range paths {
 		name := filepath.Base(p)
 		out, err := uc.Execute(context.Background(), usecases.AnalyzeInput{Path: p})
@@ -387,6 +391,7 @@ func (s *RealDemosSuite) TestEliminationRosters() {
 					continue
 				}
 				rounds++
+				var bad []domain.Slot
 				for _, e := range r.Roster {
 					if e.Team != r.Winner.Opponent() || died[r.Number][e.Slot] {
 						continue
@@ -397,15 +402,24 @@ func (s *RealDemosSuite) TestEliminationRosters() {
 					case tap.leftDuring(m.Index, e.Slot, r):
 						excused++
 					default:
-						bad++
-						s.T().Logf("%s #%d round %d: slot %d of %s never died", name, m.Index,
-							r.Number, e.Slot, e.Team)
+						bad = append(bad, e.Slot)
 					}
 				}
+				if len(bad) == 0 {
+					continue
+				}
+				badRounds++
+				if len(bad) >= 5 {
+					heavyRounds++
+				}
+				s.T().Logf("%s #%d round %d (%s won, start %v end %v): %d survivors %v",
+					name, m.Index, r.Number, r.Winner, r.Start, r.End, len(bad), bad)
 			}
 		}
 	}
 	s.T().Logf("elimination rounds=%d survivors excused: left=%d first round=%d; "+
-		"unexplained=%d", rounds, excused, firstRounds, bad)
-	s.LessOrEqual(bad*100, rounds*4, "unexplained survivors of a losing team")
+		"rounds with unexplained survivors=%d, with 5 or more=%d",
+		rounds, excused, firstRounds, badRounds, heavyRounds)
+	s.LessOrEqual(badRounds*1000, rounds*25, "rounds with unexplained survivors")
+	s.LessOrEqual(heavyRounds, 2, "rounds with 5 or more unexplained survivors")
 }
