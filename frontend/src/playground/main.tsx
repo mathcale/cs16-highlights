@@ -1,12 +1,14 @@
-import React from "react";
-import ReactDOM from "react-dom/client";
+import React from 'react';
+import ReactDOM from 'react-dom/client';
 
-import "../styles.css";
-import "./playground.css";
-import { Shell } from "./Shell";
-import { PgProvider } from "./state";
+import { Shell } from './Shell';
 
-ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
+import { PgProvider } from './state';
+
+import '../styles.css';
+import './playground.css';
+
+ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(
   <React.StrictMode>
     <PgProvider>
       <Shell />

@@ -1,4 +1,4 @@
-const EXTENSIONS = [".mdl", ".wav", ".spr", ".wad"];
+const EXTENSIONS = ['.mdl', '.wav', '.spr', '.wad'];
 const MIN_LENGTH = 5;
 const MAX_LENGTH = 120;
 
@@ -35,11 +35,15 @@ export function collectResources(bytes: Uint8Array): string[] {
 }
 
 function scan(bytes: Uint8Array, seen: Map<string, string>) {
-  const latin1 = new TextDecoder("latin1");
+  const latin1 = new TextDecoder('latin1');
   let start = -1;
+
   for (let i = 0; i <= bytes.length; i++) {
     if (i < bytes.length && isPathChar(bytes[i])) {
-      if (start < 0) start = i;
+      if (start < 0) {
+        start = i;
+      }
+
       continue;
     }
 
@@ -48,8 +52,8 @@ function scan(bytes: Uint8Array, seen: Map<string, string>) {
       if (len >= MIN_LENGTH && len <= MAX_LENGTH) {
         const text = latin1
           .decode(bytes.subarray(start, i))
-          .replace(/\\/g, "/")
-          .replace(/^\/+/, "");
+          .replace(/\\/g, '/')
+          .replace(/^\/+/, '');
         const lower = text.toLowerCase();
         if (EXTENSIONS.some((e) => lower.endsWith(e)) && !seen.has(lower)) {
           seen.set(lower, text.slice(0, text.length - 4) + lower.slice(-4));

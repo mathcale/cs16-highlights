@@ -8,12 +8,13 @@ import {
   fetchSharedBootFiles,
   planViewerAssets,
   readBspDependencies,
-} from "/xash/lib/index.js";
-import { tahomaFonts } from "/capture/fonts.js";
+} from '/xash/lib/index.js';
 
-const GAME_BASE = "/files/cs/";
-const DEMO_URL = "/files/demo?path=";
-const XASH_BASE = "/xash/";
+import { tahomaFonts } from '/capture/fonts.js';
+
+const GAME_BASE = '/files/cs/';
+const DEMO_URL = '/files/demo?path=';
+const XASH_BASE = '/xash/';
 
 const HEADER_BYTES = 544;
 const MAP_NAME_OFFSET = 16;
@@ -34,13 +35,13 @@ const ASSET_URLS = {
 };
 
 const EXTRA_FILES = [
-  { url: `${GAME_BASE}resource/valve_english.txt`, fsPath: "valve/resource/valve_english.txt" },
-  { url: `${GAME_BASE}resource/gameui_english.txt`, fsPath: "valve/resource/gameui_english.txt" },
+  { url: `${GAME_BASE}resource/valve_english.txt`, fsPath: 'valve/resource/valve_english.txt' },
+  { url: `${GAME_BASE}resource/gameui_english.txt`, fsPath: 'valve/resource/gameui_english.txt' },
   {
     url: `${GAME_BASE}resource/cstrike_english.txt`,
-    fsPath: "cstrike/resource/cstrike_english.txt",
+    fsPath: 'cstrike/resource/cstrike_english.txt',
   },
-  { url: `${GAME_BASE}titles.txt`, fsPath: "cstrike/titles.txt" },
+  { url: `${GAME_BASE}titles.txt`, fsPath: 'cstrike/titles.txt' },
 ];
 
 async function fetchExtraFiles() {
@@ -55,12 +56,19 @@ async function fetchExtraFiles() {
 
 export async function fetchBootFiles(demoPath) {
   const demo = await fetchBytes(DEMO_URL + encodeURIComponent(demoPath));
-  if (!demo) throw new Error(`the demo ${demoPath} was not found`);
+  if (!demo) {
+    throw new Error(`the demo ${demoPath} was not found`);
+  }
+
   const mapName = readMapName(demo);
-  if (!mapName) throw new Error("this file is not a GoldSrc demo");
+  if (!mapName) {
+    throw new Error('this file is not a GoldSrc demo');
+  }
 
   const bsp = await fetchBytes(`${GAME_BASE}maps/${encodeURIComponent(mapName)}.bsp`);
-  if (!bsp) throw new Error(`the map ${mapName} was not found in the Half-Life install`);
+  if (!bsp) {
+    throw new Error(`the map ${mapName} was not found in the Half-Life install`);
+  }
 
   const resources = collectResources(demo.subarray(0, loadingBytes(demo)));
   const planned = planViewerAssets(
@@ -73,7 +81,7 @@ export async function fetchBootFiles(demoPath) {
     {
       useCorePack: false,
     },
-  ).filter((a) => !a.fsPath.endsWith(".bsp"));
+  ).filter((a) => !a.fsPath.endsWith('.bsp'));
 
   const core = await fetchCorePack(GAME_BASE);
   const shared = await fetchSharedBootFiles(
@@ -90,8 +98,14 @@ export async function fetchBootFiles(demoPath) {
     ASSET_URLS,
   );
 
-  if (!shared.gfxWad) throw new Error("gfx.wad was not found in the Half-Life install");
-  if (!shared.deltaLst) throw new Error("the engine files are missing from the capture server");
+  if (!shared.gfxWad) {
+    throw new Error('gfx.wad was not found in the Half-Life install');
+  }
+
+  if (!shared.deltaLst) {
+    throw new Error('the engine files are missing from the capture server');
+  }
+
   const extra = await fetchExtraFiles();
 
   return { demo, mapName, bsp, shared, extra };
@@ -99,15 +113,26 @@ export async function fetchBootFiles(demoPath) {
 
 async function fetchBytes(url) {
   const res = await fetch(url);
-  if (res.status === 404) return null;
-  if (!res.ok) throw new Error(`request failed (${res.status}) for ${url}`);
+  if (res.status === 404) {
+    return null;
+  }
+
+  if (!res.ok) {
+    throw new Error(`request failed (${res.status}) for ${url}`);
+  }
 
   return new Uint8Array(await res.arrayBuffer());
 }
 
 function readMapName(demo) {
-  if (demo.length < HEADER_BYTES) return "";
-  if (String.fromCharCode(...demo.subarray(0, 6)) !== "HLDEMO") return "";
+  if (demo.length < HEADER_BYTES) {
+    return '';
+  }
+
+  if (String.fromCharCode(...demo.subarray(0, 6)) !== 'HLDEMO') {
+    return '';
+  }
+
   const raw = demo.subarray(MAP_NAME_OFFSET, MAP_NAME_OFFSET + MAP_NAME_BYTES);
   const end = raw.indexOf(0);
 
@@ -120,16 +145,24 @@ function loadingBytes(demo) {
   const view = new DataView(demo.buffer, demo.byteOffset, demo.byteLength);
   const fallback = Math.min(demo.length, FALLBACK_SCAN_BYTES);
   const dirAt = view.getInt32(DIRECTORY_OFFSET_AT, true);
-  if (dirAt < HEADER_BYTES || dirAt + 4 + ENTRY_BYTES > demo.length) return fallback;
-  if (view.getInt32(dirAt, true) < 1) return fallback;
+  if (dirAt < HEADER_BYTES || dirAt + 4 + ENTRY_BYTES > demo.length) {
+    return fallback;
+  }
+
+  if (view.getInt32(dirAt, true) < 1) {
+    return fallback;
+  }
+
   const offset = view.getInt32(dirAt + 4 + 84, true);
   const length = view.getInt32(dirAt + 4 + 88, true);
-  if (offset < HEADER_BYTES || length <= 0 || offset + length > demo.length) return fallback;
+  if (offset < HEADER_BYTES || length <= 0 || offset + length > demo.length) {
+    return fallback;
+  }
 
   return offset + length;
 }
 
-const EXTENSIONS = [".mdl", ".wav", ".spr", ".wad"];
+const EXTENSIONS = ['.mdl', '.wav', '.spr', '.wad'];
 const MIN_LENGTH = 5;
 const MAX_LENGTH = 120;
 
@@ -163,11 +196,15 @@ function collectResources(bytes) {
 }
 
 function scan(bytes, seen) {
-  const latin1 = new TextDecoder("latin1");
+  const latin1 = new TextDecoder('latin1');
   let start = -1;
+
   for (let i = 0; i <= bytes.length; i++) {
     if (i < bytes.length && isPathChar(bytes[i])) {
-      if (start < 0) start = i;
+      if (start < 0) {
+        start = i;
+      }
+
       continue;
     }
 
@@ -176,8 +213,8 @@ function scan(bytes, seen) {
       if (len >= MIN_LENGTH && len <= MAX_LENGTH) {
         const text = latin1
           .decode(bytes.subarray(start, i))
-          .replace(/\\/g, "/")
-          .replace(/^\/+/, "");
+          .replace(/\\/g, '/')
+          .replace(/^\/+/, '');
         const lower = text.toLowerCase();
         if (EXTENSIONS.some((e) => lower.endsWith(e)) && !seen.has(lower)) {
           seen.set(lower, text.slice(0, text.length - 4) + lower.slice(-4));

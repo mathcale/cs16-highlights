@@ -6,19 +6,20 @@ import {
   installSharedFiles,
   releaseCorePack,
   writeFs,
-} from "/xash/lib/index.js";
-import { ENGINE_BASE_URL, fetchBootFiles } from "/capture/boot.js";
+} from '/xash/lib/index.js';
+
+import { ENGINE_BASE_URL, fetchBootFiles } from '/capture/boot.js';
 
 const q = new URLSearchParams(location.search);
-const canvas = document.querySelector("#view");
-const WIDTH = Number(q.get("w") ?? 1280);
-const HEIGHT = Number(q.get("h") ?? 720);
+const canvas = document.querySelector('#view');
+const WIDTH = Number(q.get('w') ?? 1280);
+const HEIGHT = Number(q.get('h') ?? 720);
 canvas.width = WIDTH;
 canvas.height = HEIGHT;
 
 // Voice chat is not part of an export, so it is switched off in every way the engine offers.
 // The overlay commands keep the console and the loading text off the picture.
-const QUIET = "voice_enable 0; voice_modenable 0; voice_scale 0; con_notifytime 0; cl_showfps 0";
+const QUIET = 'voice_enable 0; voice_modenable 0; voice_scale 0; con_notifytime 0; cl_showfps 0';
 const PLAY_COMMAND = `${QUIET}; disconnect; demo_holdend 1; playdemo watch`;
 const PLAY_TIMEOUT_MS = 120000;
 const RETRY_PLAY_MS = 4000;
@@ -37,17 +38,26 @@ const state = () => engine?.demoState() ?? null;
 const run = (cmd) => engine.Cmd_ExecuteString(cmd);
 
 function engineLine(text) {
-  if (text.includes("execing mainui.cfg")) menuUp = true;
+  if (text.includes('execing mainui.cfg')) {
+    menuUp = true;
+  }
+
   log.push(text);
-  if (log.length > 200) log.splice(0, log.length - 200);
+
+  if (log.length > 200) {
+    log.splice(0, log.length - 200);
+  }
 }
 
 function probe() {
-  const gl = document.createElement("canvas").getContext("webgl2");
-  if (!gl) throw new Error("WebGL2 is not available");
-  const ext = gl.getExtension("WEBGL_debug_renderer_info");
-  const name = ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : "unknown";
-  gl.getExtension("WEBGL_lose_context")?.loseContext();
+  const gl = document.createElement('canvas').getContext('webgl2');
+  if (!gl) {
+    throw new Error('WebGL2 is not available');
+  }
+
+  const ext = gl.getExtension('WEBGL_debug_renderer_info');
+  const name = ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : 'unknown';
+  gl.getExtension('WEBGL_lose_context')?.loseContext();
 
   return name;
 }
@@ -57,6 +67,7 @@ function probe() {
 function mirrorWads(fs) {
   const dir = `${GAME_ROOT}/cstrike/wads`;
   let names = [];
+
   try {
     names = fs.readdir(dir);
   } catch {
@@ -64,14 +75,20 @@ function mirrorWads(fs) {
   }
 
   for (const name of names) {
-    if (name.startsWith(".")) continue;
+    if (name.startsWith('.')) {
+      continue;
+    }
+
     fs.writeFile(`${GAME_ROOT}/cstrike/${name}`, fs.readFile(`${dir}/${name}`));
   }
 }
 
 function installExtra(fs, files) {
   const known = new Set();
-  for (const f of files.extra) writeFs(fs, `${GAME_ROOT}/${f.fsPath}`, f.bytes, known);
+
+  for (const f of files.extra) {
+    writeFs(fs, `${GAME_ROOT}/${f.fsPath}`, f.bytes, known);
+  }
 }
 
 async function boot(demoPath) {
@@ -101,21 +118,31 @@ async function boot(demoPath) {
   // command is sent once the main menu is up, and again if the demo has not started.
   const started = performance.now();
   let lastKick = 0;
+
   for (;;) {
     const s = state();
-    if (s?.playing && s.length > 0) break;
+    if (s?.playing && s.length > 0) {
+      break;
+    }
+
     const now = performance.now();
     if (menuUp && now - lastKick > RETRY_PLAY_MS) {
       lastKick = now;
       run(PLAY_COMMAND);
     }
 
-    if (engine.exited) throw new Error("the engine stopped");
-    if (now - started > PLAY_TIMEOUT_MS) throw new Error("the engine did not start the demo");
+    if (engine.exited) {
+      throw new Error('the engine stopped');
+    }
+
+    if (now - started > PLAY_TIMEOUT_MS) {
+      throw new Error('the engine did not start the demo');
+    }
+
     await sleep(100);
   }
 
-  run("demo_pause 1");
+  run('demo_pause 1');
   await resizeTo(WIDTH, HEIGHT);
 
   return { map: files.mapName, length: state().length };
@@ -126,6 +153,7 @@ async function boot(demoPath) {
 async function resizeTo(width, height) {
   engine.resize(width, height);
   const t0 = performance.now();
+
   while (canvas.width !== width || canvas.height !== height) {
     if (performance.now() - t0 > 10000) {
       throw new Error(
@@ -156,32 +184,49 @@ async function cue({ seekTo, warm, fps }) {
   // demo_seek takes effect on a later engine frame, so a state read right after it still shows
   // the old position: wait for the seeking edge (or two steps) before trusting the time.
   let sawSeeking = false;
+
   for (let polls = 0; ; polls++) {
     const s = state();
     sawSeeking ||= s.seeking;
+
     if (
       (sawSeeking || polls >= SEEK_SETTLE_POLLS) &&
       !s.seeking &&
       Math.abs(s.time - seekTo) < SEEK_TOLERANCE
-    )
+    ) {
       break;
-    if (engine.exited) throw new Error("the engine stopped while seeking");
-    if (polls > MAX_SEEK_POLLS) throw new Error("the seek did not finish");
-    if (stepping) __step(dt);
+    }
+
+    if (engine.exited) {
+      throw new Error('the engine stopped while seeking');
+    }
+
+    if (polls > MAX_SEEK_POLLS) {
+      throw new Error('the seek did not finish');
+    }
+
+    if (stepping) {
+      __step(dt);
+    }
+
     await sleep(20);
   }
 
-  run("hud_draw 1");
+  run('hud_draw 1');
+
   if (!stepping) {
     __setManual(true);
 
-    while (__queued() === 0) await sleep(10);
+    while (__queued() === 0) {
+      await sleep(10);
+    }
+
     __setVirtual(true);
     stepping = true;
   }
 
   __step(dt);
-  run("demo_pause 0");
+  run('demo_pause 0');
 
   for (let i = 0; i < warm; i++) {
     __step(dt);
@@ -198,17 +243,19 @@ async function cue({ seekTo, warm, fps }) {
 const toBlob = () =>
   new Promise((resolve, reject) =>
     canvas.toBlob(
-      (b) => (b ? resolve(b) : reject(new Error("the canvas gave no image"))),
-      "image/jpeg",
+      (b) => (b ? resolve(b) : reject(new Error('the canvas gave no image'))),
+      'image/jpeg',
       JPEG_QUALITY,
     ),
   );
 
-const TOKEN = q.get("t") ?? "";
+const TOKEN = q.get('t') ?? '';
 
 async function post(url, body) {
-  const res = await fetch(url, { method: "POST", body, headers: { "X-Capture-Token": TOKEN } });
-  if (!res.ok) throw new Error(`${url}: ${res.status}`);
+  const res = await fetch(url, { method: 'POST', body, headers: { 'X-Capture-Token': TOKEN } });
+  if (!res.ok) {
+    throw new Error(`${url}: ${res.status}`);
+  }
 }
 
 async function record({ first, count, fps }) {
@@ -216,16 +263,24 @@ async function record({ first, count, fps }) {
   const flying = [];
   let last = 0;
   let firstTime = 0;
+
   for (let i = first; i < first + count; i++) {
     __step(dt);
     last = state().time;
-    if (i === first) firstTime = last;
+
+    if (i === first) {
+      firstTime = last;
+    }
+
     const blob = await toBlob();
     flying.push(post(`/capture/frame?i=${i}`, blob));
     const n = Math.round((AUDIO_RATE * (i + 1)) / fps) - Math.round((AUDIO_RATE * i) / fps);
     audio.push(__audioTake(n));
     audioSamples += n;
-    if (flying.length >= IN_FLIGHT) await flying.shift();
+
+    if (flying.length >= IN_FLIGHT) {
+      await flying.shift();
+    }
   }
 
   await Promise.all(flying);
@@ -236,13 +291,14 @@ async function record({ first, count, fps }) {
 async function finish() {
   const out = new Float32Array(audioSamples * 2);
   let at = 0;
+
   for (const chunk of audio) {
     out.set(chunk, at);
     at += chunk.length;
   }
 
   audio = [];
-  await post("/capture/audio", out);
+  await post('/capture/audio', out);
 }
 
 window.capture = {
@@ -251,5 +307,5 @@ window.capture = {
   cue,
   record,
   finish,
-  tail: () => log.slice(-8).join(" / "),
+  tail: () => log.slice(-8).join(' / '),
 };

@@ -1,18 +1,19 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState } from 'react';
 
-import { clock, date, kindLabel, size } from "../../format";
-import { LIBRARY, buildDetail, type Demo } from "../mock";
-import { KindBadge, kindText } from "../parts";
-import { useShell } from "../state";
+import { KindBadge, kindText } from '../parts';
+
+import { clock, date, kindLabel, size } from '../../format';
+import { LIBRARY, buildDetail, type Demo } from '../mock';
+import { useShell } from '../state';
 
 const MULTI = [
-  { key: "k2", label: "2K", tone: "#46515f" },
-  { key: "k3", label: "3K", tone: "#6f7f92" },
-  { key: "k4", label: "4K", tone: "#d79a3d" },
-  { key: "k5", label: "ACE", tone: "var(--accent)" },
+  { key: 'k2', label: '2K', tone: '#46515f' },
+  { key: 'k3', label: '3K', tone: '#6f7f92' },
+  { key: 'k4', label: '4K', tone: '#d79a3d' },
+  { key: 'k5', label: 'ACE', tone: 'var(--accent)' },
 ] as const;
 
-const day = new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short" });
+const day = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short' });
 
 function kd(d: { kills: number; deaths: number }): number {
   return d.kills / Math.max(1, d.deaths);
@@ -20,18 +21,20 @@ function kd(d: { kills: number; deaths: number }): number {
 
 export function Dashboard() {
   const { demoId, setDemoId, setConcept } = useShell();
-  const [map, setMap] = useState("all");
+  const [map, setMap] = useState('all');
   const [last, setLast] = useState(0);
-  const [sort, setSort] = useState<"date" | "kd" | "hs" | "hl">("date");
+  const [sort, setSort] = useState<'date' | 'kd' | 'hs' | 'hl'>('date');
   const [hover, setHover] = useState<Demo | null>(null);
 
   const maps = useMemo(() => [...new Set(LIBRARY.map((d) => d.map))].sort(), []);
   const demos = useMemo(() => {
-    let list = LIBRARY.filter((d) => map === "all" || d.map === map).sort(
+    let list = LIBRARY.filter((d) => map === 'all' || d.map === map).sort(
       (a, b) => a.date - b.date,
     );
 
-    if (last > 0) list = list.slice(-last);
+    if (last > 0) {
+      list = list.slice(-last);
+    }
 
     return list;
   }, [map, last]);
@@ -46,7 +49,10 @@ export function Dashboard() {
 
   const byMap = useMemo(() => {
     const m = new Map<string, Demo[]>();
-    for (const d of demos) m.set(d.map, [...(m.get(d.map) ?? []), d]);
+
+    for (const d of demos) {
+      m.set(d.map, [...(m.get(d.map) ?? []), d]);
+    }
 
     return [...m.entries()].sort((a, b) => b[1].length - a[1].length);
   }, [demos]);
@@ -65,7 +71,7 @@ export function Dashboard() {
 
   const open = (id: string) => {
     setDemoId(id);
-    setConcept("reel");
+    setConcept('reel');
   };
 
   return (
@@ -73,22 +79,29 @@ export function Dashboard() {
       <header className="pg-dash-head">
         <div>
           <h2 className="pg-h2">Library overview</h2>
+
           <p className="pg-muted">
             {demos.length} demos &middot; {hours.toFixed(1)} h played
           </p>
         </div>
+
         <span className="pg-spacer" />
+
         <label className="labeled">
           <span>Map</span>
+
           <select className="field" value={map} onChange={(e) => setMap(e.target.value)}>
             <option value="all">All maps</option>
+
             {maps.map((m) => (
               <option key={m}>{m}</option>
             ))}
           </select>
         </label>
+
         <label className="labeled">
           <span>Range</span>
+
           <select className="field" value={last} onChange={(e) => setLast(Number(e.target.value))}>
             <option value={0}>Everything</option>
             <option value={20}>Last 20 demos</option>
@@ -104,12 +117,15 @@ export function Dashboard() {
           value={(kills / Math.max(1, deaths)).toFixed(2)}
           sub={`${kills} / ${deaths}`}
         />
+
         <Kpi label="Headshots" value={`${hs.toFixed(0)}%`} sub="of kills" />
+
         <Kpi
           label="3K or better"
           value={String(multi)}
           sub={`${(multi / Math.max(1, demos.length)).toFixed(1)} per demo`}
         />
+
         <Kpi label="Highlights" value={String(hl)} sub="found" accent />
       </div>
 
@@ -121,22 +137,26 @@ export function Dashboard() {
               readout={
                 hover
                   ? `${day.format(hover.date * 1000)} ${hover.map}: ${kd(hover).toFixed(2)}`
-                  : "oldest to newest"
+                  : 'oldest to newest'
               }
             />
+
             <Line demos={demos} current={demoId} onHover={setHover} onPick={setDemoId} />
           </section>
+
           <section className="pg-card-box" aria-label="Headshot percentage">
             <ChartHead
               title="Headshot %"
               readout={
                 hover
                   ? `${day.format(hover.date * 1000)} ${hover.map}: ${hover.hsPct}%`
-                  : "per demo"
+                  : 'per demo'
               }
             />
+
             <Bars demos={demos} current={demoId} onHover={setHover} onPick={setDemoId} />
           </section>
+
           <section className="pg-card-box" aria-label="Multi-kills">
             <ChartHead
               title="Multi-kills per demo"
@@ -151,18 +171,21 @@ export function Dashboard() {
                 </span>
               }
             />
+
             <Stacked demos={demos} current={demoId} onHover={setHover} onPick={setDemoId} />
           </section>
+
           <section className="pg-card-box" aria-label="Demos">
             <div className="pg-chart-head">
               <h3 className="pg-h3">Demos</h3>
+
               <div className="pg-seg" role="group" aria-label="Sort demos">
                 {(
                   [
-                    ["date", "Newest"],
-                    ["kd", "K/D"],
-                    ["hs", "HS%"],
-                    ["hl", "Highlights"],
+                    ['date', 'Newest'],
+                    ['kd', 'K/D'],
+                    ['hs', 'HS%'],
+                    ['hl', 'Highlights'],
                   ] as const
                 ).map(([k, label]) => (
                   <button
@@ -176,6 +199,7 @@ export function Dashboard() {
                 ))}
               </div>
             </div>
+
             <div className="pg-table-wrap">
               <table className="pg-table">
                 <thead>
@@ -191,6 +215,7 @@ export function Dashboard() {
                     <th />
                   </tr>
                 </thead>
+
                 <tbody>
                   {table.map((d) => (
                     <tr key={d.id} data-cur={d.id === demoId}>
@@ -202,6 +227,7 @@ export function Dashboard() {
                       <td>{kd(d).toFixed(2)}</td>
                       <td>{d.hsPct}%</td>
                       <td>{d.hls.length}</td>
+
                       <td>
                         <button type="button" className="btn" onClick={() => open(d.id)}>
                           Open
@@ -218,6 +244,7 @@ export function Dashboard() {
         <aside className="pg-dash-col" aria-label="Highlights by map">
           <section className="pg-card-box">
             <h3 className="pg-h3">Per map</h3>
+
             <table className="pg-table pg-table-map">
               <thead>
                 <tr>
@@ -227,6 +254,7 @@ export function Dashboard() {
                   <th>HS</th>
                 </tr>
               </thead>
+
               <tbody>
                 {byMap.map(([m, ds]) => {
                   const k = ds.reduce((n, d) => n + d.kills, 0);
@@ -245,8 +273,10 @@ export function Dashboard() {
               </tbody>
             </table>
           </section>
+
           <section className="pg-card-box">
             <h3 className="pg-h3">Best highlights by map</h3>
+
             {byMap.map(([m, ds], i) => (
               <MapGroup key={m} map={m} demos={ds} open={i < 2} onOpen={open} />
             ))}
@@ -301,11 +331,12 @@ function Line({ demos, current, onHover, onPick }: ChartProps) {
   const max = Math.max(2, ...vals);
   const x = (i: number) => (demos.length < 2 ? W / 2 : 10 + (i / (demos.length - 1)) * (W - 20));
   const y = (v: number) => H - 8 - (v / max) * (H - 16);
-  const pts = vals.map((v, i) => `${x(i)},${y(v)}`).join(" ");
+  const pts = vals.map((v, i) => `${x(i)},${y(v)}`).join(' ');
 
   return (
     <div className="pg-chart" onPointerLeave={() => onHover(null)}>
       <span className="pg-axis pg-axis-top">{max.toFixed(1)}</span>
+
       <svg
         viewBox={`0 0 ${W} ${H}`}
         preserveAspectRatio="none"
@@ -314,6 +345,7 @@ function Line({ demos, current, onHover, onPick }: ChartProps) {
       >
         <line x1="0" x2={W} y1={y(1)} y2={y(1)} className="pg-ref" />
         <polyline points={pts} className="pg-line" />
+
         {demos.map((d, i) => (
           <circle
             key={d.id}
@@ -327,6 +359,7 @@ function Line({ demos, current, onHover, onPick }: ChartProps) {
           />
         ))}
       </svg>
+
       <span
         className="pg-axis pg-axis-ref"
         style={{ bottom: `${(((1 / max) * (H - 16) + 8) / H) * 100}%` }}
@@ -341,6 +374,7 @@ function Bars({ demos, current, onHover, onPick }: ChartProps) {
   return (
     <div className="pg-chart pg-bars" onPointerLeave={() => onHover(null)}>
       <span className="pg-axis pg-axis-top">100%</span>
+
       {demos.map((d) => (
         <button
           key={d.id}
@@ -365,6 +399,7 @@ function Stacked({ demos, current, onHover, onPick }: ChartProps) {
   return (
     <div className="pg-chart pg-bars" onPointerLeave={() => onHover(null)}>
       <span className="pg-axis pg-axis-top">{max}</span>
+
       {demos.map((d) => (
         <button
           key={d.id}
@@ -416,12 +451,13 @@ function MapGroup({
         <span>{map}</span>
         <span className="pg-muted">{demos.reduce((n, d) => n + d.hls.length, 0)} highlights</span>
       </summary>
+
       <ul>
         {items.map(({ d, h }) => (
           <li key={h.id}>
             <button type="button" onClick={() => onOpen(d.id)} title={kindLabel(h.kind)}>
               <KindBadge kind={h.kind} />
-              <span>{kindText(h.kind) === "CLIP" ? "Clip" : h.note}</span>
+              <span>{kindText(h.kind) === 'CLIP' ? 'Clip' : h.note}</span>
               <span className="pg-muted">{day.format(d.date * 1000)}</span>
               <span className="pg-score">{h.score}</span>
             </button>

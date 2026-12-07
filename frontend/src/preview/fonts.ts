@@ -20,15 +20,18 @@ const SIZES = [
 ];
 
 // con_charset is cp1251 by default, so the index of a character is its windows-1251 code.
-const CODEPAGE = "windows-1251";
-const FAMILY = "CsTahoma";
+const CODEPAGE = 'windows-1251';
+const FAMILY = 'CsTahoma';
 
 export type GeneratedFont = { fsPath: string; bytes: Uint8Array };
 
 export async function tahomaFonts(ttfUrl: string): Promise<GeneratedFont[]> {
   try {
     const res = await fetch(ttfUrl);
-    if (!res.ok) return [];
+    if (!res.ok) {
+      return [];
+    }
+
     const face = new FontFace(FAMILY, await res.arrayBuffer());
     await face.load();
     document.fonts.add(face);
@@ -46,18 +49,22 @@ export async function tahomaFonts(ttfUrl: string): Promise<GeneratedFont[]> {
 function codepageChars(): string[] {
   const dec = new TextDecoder(CODEPAGE);
   const out: string[] = [];
-  for (let i = 0; i < 256; i++) out.push(i < 32 ? "" : dec.decode(new Uint8Array([i])));
+
+  for (let i = 0; i < 256; i++) {
+    out.push(i < 32 ? '' : dec.decode(new Uint8Array([i])));
+  }
 
   return out;
 }
 
 function buildFnt(chars: string[], rowHeight: number, px: number): Uint8Array {
-  const measure = document.createElement("canvas").getContext("2d")!;
+  const measure = document.createElement('canvas').getContext('2d')!;
   measure.font = `${px}px ${FAMILY}`;
 
   const cells: { x: number; y: number; w: number }[] = [];
   let x = 0;
   let y = 0;
+
   for (let i = 0; i < 256; i++) {
     const ch = chars[i];
     const w = ch ? Math.max(2, Math.round(measure.measureText(ch).width) + 2) : 0;
@@ -72,16 +79,19 @@ function buildFnt(chars: string[], rowHeight: number, px: number): Uint8Array {
 
   const rows = Math.ceil((y + rowHeight) / rowHeight);
 
-  const body = document.createElement("canvas");
+  const body = document.createElement('canvas');
   body.width = BITMAP;
   body.height = BITMAP;
-  const ctx = body.getContext("2d", { willReadFrequently: true })!;
+  const ctx = body.getContext('2d', { willReadFrequently: true })!;
   ctx.font = `${px}px ${FAMILY}`;
-  ctx.textBaseline = "alphabetic";
-  ctx.fillStyle = "#fff";
+  ctx.textBaseline = 'alphabetic';
+  ctx.fillStyle = '#fff';
   const baseline = Math.round(rowHeight * 0.76);
+
   for (let i = 32; i < 256; i++) {
-    if (chars[i] && chars[i] !== " ") ctx.fillText(chars[i], cells[i].x + 1, cells[i].y + baseline);
+    if (chars[i] && chars[i] !== ' ') {
+      ctx.fillText(chars[i], cells[i].x + 1, cells[i].y + baseline);
+    }
   }
 
   const alpha = ctx.getImageData(0, 0, BITMAP, BITMAP).data;
@@ -107,8 +117,10 @@ function buildFnt(chars: string[], rowHeight: number, px: number): Uint8Array {
   for (let py = 0; py < BITMAP; py++) {
     for (let pxl = 0; pxl < BITMAP; pxl++) {
       let v = CLEAR;
-      if (isBody(pxl, py)) v = BODY;
-      else if (isBody(pxl - 1, py - 1)) {
+
+      if (isBody(pxl, py)) {
+        v = BODY;
+      } else if (isBody(pxl - 1, py - 1)) {
         v = OUTLINE;
       }
 
@@ -119,7 +131,9 @@ function buildFnt(chars: string[], rowHeight: number, px: number): Uint8Array {
   const palAt = HEADER_BYTES + BITMAP * BITMAP;
   view.setInt16(palAt, PALETTE_BYTES, true);
 
-  for (let i = 0; i < 256; i++) out.fill(i, palAt + 2 + i * 3, palAt + 5 + i * 3);
+  for (let i = 0; i < 256; i++) {
+    out.fill(i, palAt + 2 + i * 3, palAt + 5 + i * 3);
+  }
 
   return out;
 }

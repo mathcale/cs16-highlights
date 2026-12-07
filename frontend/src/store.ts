@@ -1,19 +1,19 @@
-import { useSyncExternalStore } from "react";
-import { Events } from "@wailsio/runtime";
+import { useSyncExternalStore } from 'react';
+import { Events } from '@wailsio/runtime';
 
 import {
   AnalysisService,
   ClipService,
   LibraryService,
   RenderService,
-} from "../bindings/github.com/mathcale/cs16-highlights/cmd/cs16hl-app";
+} from '../bindings/github.com/mathcale/cs16-highlights/cmd/cs16hl-app';
 import type {
   AnalysisResult,
   ClipDTO,
   DemoSummary,
   HighlightDTO,
   RenderProgress,
-} from "../bindings/github.com/mathcale/cs16-highlights/cmd/cs16hl-app/models";
+} from '../bindings/github.com/mathcale/cs16-highlights/cmd/cs16hl-app/models';
 
 export type Clip = ClipDTO;
 export type Highlight = HighlightDTO;
@@ -21,17 +21,17 @@ export type Highlight = HighlightDTO;
 export type Transition = { id: string; label: string };
 
 export const TRANSITIONS: Transition[] = [
-  { id: "none", label: "None" },
-  { id: "fade", label: "Fade" },
-  { id: "wipeleft", label: "Wipe left" },
-  { id: "slideleft", label: "Slide left" },
-  { id: "zoomin", label: "Zoom in" },
-  { id: "dissolve", label: "Dissolve" },
+  { id: 'none', label: 'None' },
+  { id: 'fade', label: 'Fade' },
+  { id: 'wipeleft', label: 'Wipe left' },
+  { id: 'slideleft', label: 'Slide left' },
+  { id: 'zoomin', label: 'Zoom in' },
+  { id: 'dissolve', label: 'Dissolve' },
 ];
 
 export const PRESETS = [
-  { id: "1080p60", label: "1080p60 H.264" },
-  { id: "720p60", label: "720p60 H.264" },
+  { id: '1080p60', label: '1080p60 H.264' },
+  { id: '720p60', label: '720p60 H.264' },
 ];
 
 export const TRANSITION_MIN = 0.2;
@@ -44,14 +44,14 @@ const DEFAULT_MUSIC_VOLUME = 0.35;
 const MUSIC_SAVE_DELAY_MS = 400;
 
 export type AnalysisState =
-  | { status: "idle" }
-  | { status: "loading" }
-  | { status: "error"; message: string }
-  | { status: "ready"; result: AnalysisResult };
+  | { status: 'idle' }
+  | { status: 'loading' }
+  | { status: 'error'; message: string }
+  | { status: 'ready'; result: AnalysisResult };
 
-export type SaveStatus = "idle" | "saving" | "saved" | "error";
+export type SaveStatus = 'idle' | 'saving' | 'saved' | 'error';
 
-export type JobState = "queued" | "rendering" | "done" | "failed" | "cancelled";
+export type JobState = 'queued' | 'rendering' | 'done' | 'failed' | 'cancelled';
 
 export type RenderJob = {
   id: string;
@@ -94,7 +94,7 @@ type State = {
   music: Music;
 };
 
-const VOLUME_KEY = "cs16hl.previewVolume";
+const VOLUME_KEY = 'cs16hl.previewVolume';
 const DEFAULT_VOLUME = 0.5;
 
 function loadVolume(): number {
@@ -104,18 +104,18 @@ function loadVolume(): number {
 }
 
 let state: State = {
-  dir: "",
+  dir: '',
   demos: [],
   scanning: false,
-  scanError: "",
-  filter: "",
+  scanError: '',
+  filter: '',
   drawerOpen: false,
   selectedPath: null,
-  analysis: { status: "idle" },
+  analysis: { status: 'idle' },
   matchIndex: 0,
-  player: "",
+  player: '',
   clips: [],
-  saveStatus: "idle",
+  saveStatus: 'idle',
   cursor: 0,
   seek: { time: 0, n: 0 },
   zoom: 1,
@@ -123,9 +123,9 @@ let state: State = {
   seeking: false,
   seekProgress: 0,
   volume: loadVolume(),
-  render: { starting: false, notice: "" },
+  render: { starting: false, notice: '' },
   queue: [],
-  music: { path: "", volume: DEFAULT_MUSIC_VOLUME },
+  music: { path: '', volume: DEFAULT_MUSIC_VOLUME },
 };
 
 const listeners = new Set<() => void>();
@@ -162,7 +162,7 @@ export async function init() {
 }
 
 export async function scan(dir: string = state.dir) {
-  set({ dir, scanning: true, scanError: "" });
+  set({ dir, scanning: true, scanError: '' });
 
   try {
     const demos = (await LibraryService.Scan(dir)) ?? [];
@@ -175,7 +175,9 @@ export async function scan(dir: string = state.dir) {
 export async function chooseFolder() {
   try {
     const dir = await LibraryService.ChooseFolder(state.dir);
-    if (dir) await scan(dir);
+    if (dir) {
+      await scan(dir);
+    }
   } catch (err) {
     set({ scanError: message(err) });
   }
@@ -184,7 +186,9 @@ export async function chooseFolder() {
 export async function chooseDemo() {
   try {
     const path = await LibraryService.ChooseDemo(state.dir);
-    if (path) await openDemo(path);
+    if (path) {
+      await openDemo(path);
+    }
   } catch (err) {
     set({ scanError: message(err) });
   }
@@ -212,53 +216,64 @@ export async function openDemo(path: string) {
   set({
     selectedPath: path,
     drawerOpen: false,
-    analysis: { status: "loading" },
+    analysis: { status: 'loading' },
     clips: [],
-    saveStatus: "idle",
+    saveStatus: 'idle',
     matchIndex: 0,
-    player: "",
+    player: '',
     cursor: 0,
     seek: { time: 0, n: state.seek.n + 1 },
     zoom: 1,
   });
 
   const [analysis, clips] = await Promise.allSettled([
-    AnalysisService.Analyze(path, ""),
+    AnalysisService.Analyze(path, ''),
     ClipService.Load(path, 0),
   ]);
-  if (state.selectedPath !== path) return;
+
+  if (state.selectedPath !== path) {
+    return;
+  }
+
   set({
     analysis:
-      analysis.status === "fulfilled"
-        ? { status: "ready", result: analysis.value }
-        : { status: "error", message: message(analysis.reason) },
-    clips: clips.status === "fulfilled" ? (clips.value.clips ?? []) : [],
+      analysis.status === 'fulfilled'
+        ? { status: 'ready', result: analysis.value }
+        : { status: 'error', message: message(analysis.reason) },
+    clips: clips.status === 'fulfilled' ? (clips.value.clips ?? []) : [],
   });
 }
 
 export async function setPlayer(slot: string) {
   const path = state.selectedPath;
-  if (!path) return;
+  if (!path) {
+    return;
+  }
+
   set({ player: slot });
 
   try {
     const result = await AnalysisService.Analyze(path, slot);
+
     if (state.selectedPath === path && state.player === slot) {
-      set({ analysis: { status: "ready", result } });
+      set({ analysis: { status: 'ready', result } });
     }
   } catch (err) {
-    set({ analysis: { status: "error", message: message(err) } });
+    set({ analysis: { status: 'error', message: message(err) } });
   }
 }
 
 export async function setMatch(matchIndex: number) {
   const path = state.selectedPath;
-  if (!path || matchIndex === state.matchIndex) return;
+  if (!path || matchIndex === state.matchIndex) {
+    return;
+  }
+
   await flushSave();
   set({
     matchIndex,
     clips: [],
-    saveStatus: "idle",
+    saveStatus: 'idle',
     cursor: 0,
     seek: { time: 0, n: state.seek.n + 1 },
     zoom: 1,
@@ -266,12 +281,13 @@ export async function setMatch(matchIndex: number) {
 
   try {
     const list = await ClipService.Load(path, matchIndex);
+
     if (state.selectedPath === path && state.matchIndex === matchIndex) {
       set({ clips: list.clips ?? [] });
     }
   } catch {
     if (state.selectedPath === path && state.matchIndex === matchIndex) {
-      set({ saveStatus: "error" });
+      set({ saveStatus: 'error' });
     }
   }
 }
@@ -280,8 +296,12 @@ let saveTimer: ReturnType<typeof setTimeout> | undefined;
 let pending: { path: string; match: number; clips: Clip[] } | null = null;
 
 function changeClips(clips: Clip[]) {
-  set({ clips, saveStatus: "saving" });
-  if (!state.selectedPath) return;
+  set({ clips, saveStatus: 'saving' });
+
+  if (!state.selectedPath) {
+    return;
+  }
+
   pending = { path: state.selectedPath, match: state.matchIndex, clips };
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => void flushSave(), SAVE_DELAY_MS);
@@ -291,15 +311,20 @@ async function flushSave() {
   clearTimeout(saveTimer);
   const job = pending;
   pending = null;
-  if (!job) return;
+
+  if (!job) {
+    return;
+  }
 
   try {
     await ClipService.Save(job.path, job.match, { clips: job.clips });
-    if (state.selectedPath === job.path && state.matchIndex === job.match && !pending)
-      set({ saveStatus: "saved" });
+
+    if (state.selectedPath === job.path && state.matchIndex === job.match && !pending) {
+      set({ saveStatus: 'saved' });
+    }
   } catch {
     if (state.selectedPath === job.path && state.matchIndex === job.match) {
-      set({ saveStatus: "error" });
+      set({ saveStatus: 'error' });
     }
   }
 }
@@ -308,8 +333,8 @@ export function highlightClipId(h: Highlight): string {
   return `hl-${h.id}`;
 }
 
-function newClip(patch: Pick<Clip, "id" | "start" | "end" | "label" | "source">): Clip {
-  return { ...patch, transition: "none", transitionDuration: DEFAULT_TRANSITION_SECONDS };
+function newClip(patch: Pick<Clip, 'id' | 'start' | 'end' | 'label' | 'source'>): Clip {
+  return { ...patch, transition: 'none', transitionDuration: DEFAULT_TRANSITION_SECONDS };
 }
 
 // While the engine seeks the UI thread is blocked, so one click can be delivered twice or
@@ -327,7 +352,10 @@ export function isDuplicateClick(action: string, at: number): boolean {
 }
 
 export function toggleHighlight(h: Highlight, at: number = performance.now()) {
-  if (isDuplicateClick(`hl-${h.id}`, at)) return;
+  if (isDuplicateClick(`hl-${h.id}`, at)) {
+    return;
+  }
+
   const id = highlightClipId(h);
   if (state.clips.some((c) => c.id === id)) {
     changeClips(state.clips.filter((c) => c.id !== id));
@@ -340,13 +368,16 @@ export function toggleHighlight(h: Highlight, at: number = performance.now()) {
 }
 
 export function addManualClip(duration: number, at: number = performance.now()) {
-  if (isDuplicateClick("add-clip", at)) return;
+  if (isDuplicateClick('add-clip', at)) {
+    return;
+  }
+
   const start = Math.max(0, Math.min(state.cursor, duration - MANUAL_CLIP_SECONDS));
   const end = Math.min(duration, start + MANUAL_CLIP_SECONDS);
   const id = `manual-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
   changeClips([
     ...state.clips,
-    newClip({ id, start, end, label: "Manual clip", source: "manual" }),
+    newClip({ id, start, end, label: 'Manual clip', source: 'manual' }),
   ]);
 }
 
@@ -357,7 +388,10 @@ export function removeClip(id: string) {
 export function moveClip(id: string, delta: -1 | 1) {
   const i = state.clips.findIndex((c) => c.id === id);
   const j = i + delta;
-  if (i < 0 || j < 0 || j >= state.clips.length) return;
+  if (i < 0 || j < 0 || j >= state.clips.length) {
+    return;
+  }
+
   const clips = [...state.clips];
   [clips[i], clips[j]] = [clips[j], clips[i]];
   changeClips(clips);
@@ -366,7 +400,10 @@ export function moveClip(id: string, delta: -1 | 1) {
 export function setClipRange(id: string, patch: { start?: number; end?: number }, max: number) {
   changeClips(
     state.clips.map((c) => {
-      if (c.id !== id) return c;
+      if (c.id !== id) {
+        return c;
+      }
+
       const start = Math.min(Math.max(0, patch.start ?? c.start), c.end - MIN_CLIP_SECONDS);
       const end = Math.max(Math.min(max, patch.end ?? c.end), c.start + MIN_CLIP_SECONDS);
 
@@ -395,7 +432,7 @@ export function setTransition(id: string, patch: { name?: string; duration?: num
 
 export function totalSeconds(clips: Clip[]): number {
   return clips.reduce((sum, c, i) => {
-    const overlap = i < clips.length - 1 && c.transition !== "none" ? c.transitionDuration : 0;
+    const overlap = i < clips.length - 1 && c.transition !== 'none' ? c.transitionDuration : 0;
 
     return sum + (c.end - c.start) - overlap;
   }, 0);
@@ -403,13 +440,16 @@ export function totalSeconds(clips: Clip[]): number {
 
 export function currentMap(): string {
   const a = state.analysis;
-  if (a.status !== "ready") return "";
+  if (a.status !== 'ready') {
+    return '';
+  }
+
   const matches = a.result.matches ?? [];
 
-  return matches[Math.min(state.matchIndex, matches.length - 1)]?.map ?? "";
+  return matches[Math.min(state.matchIndex, matches.length - 1)]?.map ?? '';
 }
 
-export const isActive = (j: RenderJob) => j.state === "queued" || j.state === "rendering";
+export const isActive = (j: RenderJob) => j.state === 'queued' || j.state === 'rendering';
 
 async function loadMusic() {
   try {
@@ -431,8 +471,11 @@ function saveMusic() {
 export async function chooseMusic() {
   try {
     const path = await RenderService.ChooseMusic();
-    if (!path) return;
-    set({ music: { ...state.music, path }, render: { ...state.render, notice: "" } });
+    if (!path) {
+      return;
+    }
+
+    set({ music: { ...state.music, path }, render: { ...state.render, notice: '' } });
     saveMusic();
   } catch (err) {
     set({ render: { ...state.render, notice: message(err) } });
@@ -440,7 +483,7 @@ export async function chooseMusic() {
 }
 
 export function clearMusic() {
-  set({ music: { ...state.music, path: "" } });
+  set({ music: { ...state.music, path: '' } });
   saveMusic();
 }
 
@@ -455,8 +498,11 @@ function setRender(patch: Partial<RenderUi>) {
 
 export async function startRender(output?: string) {
   const { selectedPath, clips, preset, music } = state;
-  if (!selectedPath || clips.length === 0 || state.render.starting) return;
-  setRender({ starting: true, notice: "" });
+  if (!selectedPath || clips.length === 0 || state.render.starting) {
+    return;
+  }
+
+  setRender({ starting: true, notice: '' });
 
   try {
     const map = currentMap();
@@ -480,13 +526,13 @@ export async function startRender(output?: string) {
 
     addJob({
       id,
-      demo: selectedPath.split("/").pop() ?? selectedPath,
+      demo: selectedPath.split('/').pop() ?? selectedPath,
       map,
       output: path,
       clips: clips.length,
-      state: "queued",
+      state: 'queued',
       progress: null,
-      message: "",
+      message: '',
       cancelling: false,
     });
 
@@ -501,13 +547,15 @@ export async function startRender(output?: string) {
 const maxEarly = 50;
 const early = new Map<string, Partial<RenderJob>>();
 
-const isTerminal = (j: Pick<RenderJob, "state">) =>
-  j.state === "done" || j.state === "failed" || j.state === "cancelled";
+const isTerminal = (j: Pick<RenderJob, 'state'>) =>
+  j.state === 'done' || j.state === 'failed' || j.state === 'cancelled';
 
-function applicable(current: Pick<RenderJob, "state">, patch: Partial<RenderJob>): boolean {
-  if (isTerminal(current)) return false;
+function applicable(current: Pick<RenderJob, 'state'>, patch: Partial<RenderJob>): boolean {
+  if (isTerminal(current)) {
+    return false;
+  }
 
-  return !(current.state === "rendering" && patch.state === "queued");
+  return !(current.state === 'rendering' && patch.state === 'queued');
 }
 
 function addJob(job: RenderJob) {
@@ -521,22 +569,33 @@ function patchJob(id: string, patch: Partial<RenderJob>) {
   const job = state.queue.find((j) => j.id === id);
   if (!job) {
     const prev = early.get(id);
-    if (prev && !applicable(prev as Pick<RenderJob, "state">, patch)) return;
+    if (prev && !applicable(prev as Pick<RenderJob, 'state'>, patch)) {
+      return;
+    }
+
     early.delete(id);
     early.set(id, { ...prev, ...patch });
 
-    while (early.size > maxEarly) early.delete(early.keys().next().value as string);
+    while (early.size > maxEarly) {
+      early.delete(early.keys().next().value as string);
+    }
 
     return;
   }
 
-  if (!applicable(job, patch)) return;
+  if (!applicable(job, patch)) {
+    return;
+  }
+
   set({ queue: state.queue.map((j) => (j.id === id ? { ...j, ...patch } : j)) });
 }
 
 export function cancelJob(id: string) {
   const job = state.queue.find((j) => j.id === id);
-  if (!job || !isActive(job) || job.cancelling) return;
+  if (!job || !isActive(job) || job.cancelling) {
+    return;
+  }
+
   patchJob(id, { cancelling: true });
   void RenderService.Cancel(id);
 }
@@ -546,7 +605,7 @@ export function clearFinished() {
 }
 
 export function dismissNotice() {
-  setRender({ notice: "" });
+  setRender({ notice: '' });
 }
 
 export function openRenderFolder(path: string) {
@@ -556,28 +615,31 @@ export function openRenderFolder(path: string) {
 let renderEventsInstalled = false;
 
 function installRenderEvents() {
-  if (renderEventsInstalled) return;
+  if (renderEventsInstalled) {
+    return;
+  }
+
   renderEventsInstalled = true;
-  Events.On("render:progress", (e) => {
+  Events.On('render:progress', (e) => {
     const p = e.data as RenderProgress;
     patchJob(p.jobID, {
-      state: p.stage === "queued" ? "queued" : "rendering",
+      state: p.stage === 'queued' ? 'queued' : 'rendering',
       progress: p,
     });
   });
 
-  Events.On("render:done", (e) => {
+  Events.On('render:done', (e) => {
     const d = e.data as { jobID: string; path: string };
-    patchJob(d.jobID, { state: "done", output: d.path, cancelling: false });
+    patchJob(d.jobID, { state: 'done', output: d.path, cancelling: false });
   });
 
-  Events.On("render:error", (e) => {
+  Events.On('render:error', (e) => {
     const d = e.data as { jobID: string; message: string };
-    patchJob(d.jobID, { state: "failed", message: d.message, cancelling: false });
+    patchJob(d.jobID, { state: 'failed', message: d.message, cancelling: false });
   });
 
-  Events.On("render:cancelled", (e) => {
+  Events.On('render:cancelled', (e) => {
     const d = e.data as { jobID: string };
-    patchJob(d.jobID, { state: "cancelled", cancelling: false });
+    patchJob(d.jobID, { state: 'cancelled', cancelling: false });
   });
 }

@@ -7,7 +7,7 @@ import {
   useRef,
   useState,
   type ReactNode,
-} from "react";
+} from 'react';
 
 import {
   LIBRARY,
@@ -18,16 +18,16 @@ import {
   type Demo,
   type Detail,
   type Highlight,
-} from "./mock";
+} from './mock';
 
 export const CONCEPTS = [
-  { id: "editor", label: "Editor", hint: "NLE with multi-track timeline" },
-  { id: "reel", label: "Reel", hint: "Highlight cards and a reel tray" },
-  { id: "rounds", label: "Rounds", hint: "Round browser and heatmap" },
-  { id: "focus", label: "Focus", hint: "Full-bleed preview, Ctrl+K library" },
-  { id: "dashboard", label: "Dashboard", hint: "Stats across the library" },
+  { id: 'editor', label: 'Editor', hint: 'NLE with multi-track timeline' },
+  { id: 'reel', label: 'Reel', hint: 'Highlight cards and a reel tray' },
+  { id: 'rounds', label: 'Rounds', hint: 'Round browser and heatmap' },
+  { id: 'focus', label: 'Focus', hint: 'Full-bleed preview, Ctrl+K library' },
+  { id: 'dashboard', label: 'Dashboard', hint: 'Stats across the library' },
 ] as const;
-export type ConceptId = (typeof CONCEPTS)[number]["id"];
+export type ConceptId = (typeof CONCEPTS)[number]['id'];
 
 interface Shell {
   demoId: string;
@@ -42,7 +42,9 @@ const ShellCtx = createContext<Shell | null>(null);
 
 export function useShell(): Shell {
   const v = useContext(ShellCtx);
-  if (!v) throw new Error("no shell");
+  if (!v) {
+    throw new Error('no shell');
+  }
 
   return v;
 }
@@ -53,7 +55,7 @@ export interface Trim {
 }
 
 export interface RenderState {
-  status: "idle" | "running" | "done";
+  status: 'idle' | 'running' | 'done';
   pct: number;
 }
 
@@ -83,22 +85,26 @@ const TimeCtx = createContext<{ t: number; seek: (t: number) => void } | null>(n
 
 export function usePg(): Pg {
   const v = useContext(PgCtx);
-  if (!v) throw new Error("no playground state");
+  if (!v) {
+    throw new Error('no playground state');
+  }
 
   return v;
 }
 
 export function useTime() {
   const v = useContext(TimeCtx);
-  if (!v) throw new Error("no time");
+  if (!v) {
+    throw new Error('no time');
+  }
 
   return v;
 }
 
 function conceptFromHash(): ConceptId {
-  const h = window.location.hash.replace("#", "");
+  const h = window.location.hash.replace('#', '');
 
-  return CONCEPTS.find((c) => c.id === h)?.id ?? "editor";
+  return CONCEPTS.find((c) => c.id === h)?.id ?? 'editor';
 }
 
 export function PgProvider({ children }: { children: ReactNode }) {
@@ -107,7 +113,7 @@ export function PgProvider({ children }: { children: ReactNode }) {
   const [palette, setPalette] = useState(false);
   const setConcept = useCallback((c: ConceptId) => {
     setConceptState(c);
-    window.history.replaceState(null, "", `#${c}`);
+    window.history.replaceState(null, '', `#${c}`);
   }, []);
 
   const shell = useMemo(
@@ -140,7 +146,7 @@ function DemoState({ demo, children }: { demo: Demo; children: ReactNode }) {
   const [selId, setSelId] = useState<string | null>(detail.highlights[0]?.id ?? null);
   const [t, setT] = useState(() => detail.highlights[0]?.start ?? 0);
   const [playing, setPlaying] = useState(false);
-  const [render, setRender] = useState<RenderState>({ status: "idle", pct: 0 });
+  const [render, setRender] = useState<RenderState>({ status: 'idle', pct: 0 });
 
   const clipOf = useCallback(
     (h: Highlight): Trim => trims[h.id] ?? { a: h.start, b: h.end },
@@ -153,7 +159,10 @@ function DemoState({ demo, children }: { demo: Demo; children: ReactNode }) {
   live.current = { t, sel, clipOf };
 
   useEffect(() => {
-    if (!playing) return;
+    if (!playing) {
+      return;
+    }
+
     let last = performance.now();
     const id = window.setInterval(() => {
       const now = performance.now();
@@ -174,12 +183,15 @@ function DemoState({ demo, children }: { demo: Demo; children: ReactNode }) {
   }, [playing, demo.duration]);
 
   useEffect(() => {
-    if (render.status !== "running") return;
+    if (render.status !== 'running') {
+      return;
+    }
+
     const id = window.setInterval(() => {
       setRender((r) => {
         const pct = Math.min(100, r.pct + 1.5 + Math.random() * 3);
 
-        return pct >= 100 ? { status: "done", pct: 100 } : { status: "running", pct };
+        return pct >= 100 ? { status: 'done', pct: 100 } : { status: 'running', pct };
       });
     }, 120);
 
@@ -196,19 +208,24 @@ function DemoState({ demo, children }: { demo: Demo; children: ReactNode }) {
       setSelId(id);
       setPlaying(false);
       const h = highlights.find((x) => x.id === id);
-      if (h) setT(live.current.clipOf(h).a);
+      if (h) {
+        setT(live.current.clipOf(h).a);
+      }
     },
     [highlights],
   );
 
   const toggle = useCallback((id: string) => {
     setEnabled((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]));
-    setRender({ status: "idle", pct: 0 });
+    setRender({ status: 'idle', pct: 0 });
   }, []);
 
   const move = useCallback((from: number, to: number) => {
     setEnabled((cur) => {
-      if (to < 0 || to >= cur.length || from === to) return cur;
+      if (to < 0 || to >= cur.length || from === to) {
+        return cur;
+      }
+
       const next = cur.slice();
       const [item] = next.splice(from, 1);
       next.splice(to, 0, item);
@@ -232,7 +249,10 @@ function DemoState({ demo, children }: { demo: Demo; children: ReactNode }) {
   const addClip = useCallback(
     (round: number) => {
       const rd = detail.rounds[round - 1];
-      if (!rd) return;
+      if (!rd) {
+        return;
+      }
+
       const exists = highlights.find((h) => h.round === round);
       if (exists) {
         setEnabled((cur) => (cur.includes(exists.id) ? cur : [...cur, exists.id]));
@@ -254,7 +274,10 @@ function DemoState({ demo, children }: { demo: Demo; children: ReactNode }) {
     () =>
       enabled.reduce((sum, id) => {
         const h = highlights.find((x) => x.id === id);
-        if (!h) return sum;
+        if (!h) {
+          return sum;
+        }
+
         const c = clipOf(h);
 
         return sum + (c.b - c.a);
@@ -262,7 +285,7 @@ function DemoState({ demo, children }: { demo: Demo; children: ReactNode }) {
     [enabled, highlights, clipOf],
   );
 
-  const startRender = useCallback(() => setRender({ status: "running", pct: 0 }), []);
+  const startRender = useCallback(() => setRender({ status: 'running', pct: 0 }), []);
 
   const pg = useMemo<Pg>(
     () => ({

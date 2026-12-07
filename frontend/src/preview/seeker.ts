@@ -1,5 +1,6 @@
-import { setSeekProgress, setSeeking } from "../store";
-import { previewEngine } from "./engine";
+import { previewEngine } from './engine';
+
+import { setSeekProgress, setSeeking } from '../store';
 
 const PAINT_FALLBACK_MS = 120;
 
@@ -9,7 +10,10 @@ let running = false;
 export function seekPreview(seconds: number) {
   target = seconds;
   setSeeking(true);
-  if (!running) void pump();
+
+  if (!running) {
+    void pump();
+  }
 }
 
 export function seekPending(): boolean {
@@ -22,6 +26,7 @@ async function pump() {
   try {
     // Lets the "Seeking" overlay reach the screen before the first step blocks the thread.
     await paint();
+
     if (target === null || !previewEngine.beginSeek()) {
       target = null;
 
@@ -30,6 +35,7 @@ async function pump() {
 
     let goal = target;
     let origin = previewEngine.state()?.time ?? 0;
+
     try {
       for (;;) {
         if (target !== null && target !== goal) {
@@ -39,6 +45,7 @@ async function pump() {
 
         const { at, done } = await previewEngine.seekStep(goal);
         setSeekProgress(progress(origin, at, goal));
+
         if (done && target === goal) {
           target = null;
           break;
@@ -53,9 +60,13 @@ async function pump() {
     target = null;
   } finally {
     running = false;
+
     // A request that came in while the seek was being wound up starts a new one.
-    if (target !== null) void pump();
-    else setSeeking(false);
+    if (target !== null) {
+      void pump();
+    } else {
+      setSeeking(false);
+    }
   }
 }
 

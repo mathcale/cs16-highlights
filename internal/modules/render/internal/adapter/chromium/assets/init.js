@@ -8,8 +8,10 @@
 (() => {
   const getContext = HTMLCanvasElement.prototype.getContext;
   HTMLCanvasElement.prototype.getContext = function (type, attrs) {
-    if (type === "webgl2" || type === "webgl")
+    if (type === 'webgl2' || type === 'webgl') {
       attrs = { ...(attrs || {}), preserveDrawingBuffer: true };
+    }
+
     return getContext.call(this, type, attrs);
   };
 
@@ -39,7 +41,10 @@
   };
 
   window.requestAnimationFrame = (cb) => {
-    if (!manual) return realRaf(cb);
+    if (!manual) {
+      return realRaf(cb);
+    }
+
     queue.push([++id, cb]);
 
     return id;
@@ -52,7 +57,9 @@
     vnow += dtMs;
     vdate += dtMs;
     const cur = queue.splice(0);
-    for (const [, cb] of cur) cb(fake);
+    for (const [, cb] of cur) {
+      cb(fake);
+    }
   };
 
   const nodes = [];
@@ -79,7 +86,10 @@
   let have = 0;
   const pump = () => {
     for (const node of nodes) {
-      if (!node.onaudioprocess) continue;
+      if (!node.onaudioprocess) {
+        continue;
+      }
+
       const len = node.bufferSize;
       const chans = [new Float32Array(len), new Float32Array(len)];
       const outputBuffer = {
@@ -96,7 +106,7 @@
         outputBuffer,
         inputBuffer: outputBuffer,
         playbackTime: 0,
-        type: "audioprocess",
+        type: 'audioprocess',
       });
 
       pending.push(chans);
@@ -106,7 +116,10 @@
 
   window.__audioTake = (n) => {
     let guard = 0;
-    while (have < n && guard++ < 64) pump();
+    while (have < n && guard++ < 64) {
+      pump();
+    }
+
     const out = new Float32Array(n * 2);
     let w = 0;
     while (w < n && pending.length) {
@@ -119,8 +132,13 @@
       }
 
       w += take;
-      if (take === len) pending.shift();
-      else pending[0] = [c[0].subarray(take), c[1].subarray(take)];
+
+      if (take === len) {
+        pending.shift();
+      } else {
+        pending[0] = [c[0].subarray(take), c[1].subarray(take)];
+      }
+
       have -= take;
     }
 

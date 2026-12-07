@@ -79,7 +79,10 @@ Create only the folders a module needs.
 - Go 1.27, `make fmt` and `make lint` clean. Lines stay within 100 columns with a tab counted as
   4, tests included. Blank lines separate blocks and returns (`wsl_v5`, `nlreturn`). Imports are
   grouped as standard library, third party, this project.
-- TypeScript follows `.prettierrc` (100 columns), with package imports before project ones.
+- Frontend code follows `.prettierrc`: 100 columns, semicolons, single quotes except in JSX props.
+  `if`, `else` and loops always use a block. Imports are grouped with a blank line between groups:
+  packages, generated bindings, components, preview engine, store and helpers, styles. A blank line
+  also separates control blocks, and JSX siblings when one spans several lines.
 - **Errors**: return errors, never panic on input. Wrap with `fmt.Errorf("op: %w", err)` in the
   library; library sentinels are exported `Err...` values so callers use `errors.Is`. Modules
   map infrastructure errors with `apperror.New(err, kind, msg)` and keep domain sentinels in

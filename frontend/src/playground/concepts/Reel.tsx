@@ -1,7 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from 'react';
 
-import { clock, length, weaponName } from "../../format";
-import type { Highlight } from "../mock";
 import {
   DemoChip,
   DemoStats,
@@ -15,32 +13,37 @@ import {
   Transport,
   kindText,
   kindTitle,
-} from "../parts";
-import { usePg, useTime } from "../state";
+} from '../parts';
 
-type Sort = "time" | "score";
+import { clock, length, weaponName } from '../../format';
+import type { Highlight } from '../mock';
+import { usePg, useTime } from '../state';
+
+type Sort = 'time' | 'score';
 
 export function Reel() {
   const { highlights, select, selId } = usePg();
   const [focus, setFocus] = useState<string | null>(null);
-  const [sort, setSort] = useState<Sort>("score");
-  const [kind, setKind] = useState("all");
+  const [sort, setSort] = useState<Sort>('score');
+  const [kind, setKind] = useState('all');
 
   const kinds = useMemo(() => [...new Set(highlights.map((h) => h.kind))], [highlights]);
   const shown = useMemo(() => {
-    const list = highlights.filter((h) => kind === "all" || h.kind === kind);
+    const list = highlights.filter((h) => kind === 'all' || h.kind === kind);
 
-    return list.sort((a, b) => (sort === "score" ? b.score - a.score : a.start - b.start));
+    return list.sort((a, b) => (sort === 'score' ? b.score - a.score : a.start - b.start));
   }, [highlights, sort, kind]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && focus) setFocus(null);
+      if (e.key === 'Escape' && focus) {
+        setFocus(null);
+      }
     };
 
-    window.addEventListener("keydown", onKey);
+    window.addEventListener('keydown', onKey);
 
-    return () => window.removeEventListener("keydown", onKey);
+    return () => window.removeEventListener('keydown', onKey);
   }, [focus]);
 
   const open = (id: string) => {
@@ -61,33 +64,38 @@ export function Reel() {
               <DemoChip />
               <DemoStats />
               <span className="pg-spacer" />
+
               <div className="pg-seg" role="group" aria-label="Sort">
                 <button
                   type="button"
-                  aria-pressed={sort === "score"}
-                  onClick={() => setSort("score")}
+                  aria-pressed={sort === 'score'}
+                  onClick={() => setSort('score')}
                 >
                   Best first
                 </button>
+
                 <button
                   type="button"
-                  aria-pressed={sort === "time"}
-                  onClick={() => setSort("time")}
+                  aria-pressed={sort === 'time'}
+                  onClick={() => setSort('time')}
                 >
                   In order
                 </button>
               </div>
             </div>
+
             <div className="pg-chips" role="group" aria-label="Kind filter">
-              <button type="button" aria-pressed={kind === "all"} onClick={() => setKind("all")}>
+              <button type="button" aria-pressed={kind === 'all'} onClick={() => setKind('all')}>
                 All {highlights.length}
               </button>
+
               {kinds.map((k) => (
                 <button key={k} type="button" aria-pressed={kind === k} onClick={() => setKind(k)}>
                   {kindText(k)}
                 </button>
               ))}
             </div>
+
             <ul className="pg-cards">
               {shown.map((x) => (
                 <Card key={x.id} h={x} current={selId === x.id} onOpen={() => open(x.id)} />
@@ -96,6 +104,7 @@ export function Reel() {
           </>
         )}
       </div>
+
       <Tray onOpen={open} focus={focus} />
     </div>
   );
@@ -115,17 +124,21 @@ function Card({ h, current, onOpen }: { h: Highlight; current: boolean; onOpen: 
           <span className="pg-thumb-big">{kindText(h.kind)}</span>
           <span className="pg-thumb-dur">{length(c.b - c.a)}</span>
         </span>
+
         <span className="pg-card-body">
           <span className="pg-card-title">{kindTitle(h)}</span>
+
           <span className="pg-card-sub">
             Round {h.round} &middot; {clock(h.start)} &middot; {h.note}
           </span>
+
           <KillPips kills={h.kills} />
         </span>
       </button>
+
       <button
         type="button"
-        className={`btn pg-card-add ${on ? "" : "btn-primary"}`}
+        className={`btn pg-card-add ${on ? '' : 'btn-primary'}`}
         aria-pressed={on}
         onClick={() => toggle(h.id)}
       >
@@ -166,41 +179,51 @@ function Focused({
         <button type="button" className="btn" onClick={onBack}>
           <Icon name="back" /> All highlights
         </button>
+
         <KindBadge kind={h.kind} />
         <h2 className="pg-h2">{kindTitle(h)}</h2>
+
         <span className="pg-muted">
           Round {h.round} &middot; {length(c.b - c.a)}
         </span>
+
         <span className="pg-spacer" />
+
         <IconButton
           name="prev"
           label="Previous highlight"
           disabled={i <= 0}
           onClick={() => onGo(list[i - 1].id)}
         />
+
         <IconButton
           name="next"
           label="Next highlight"
           disabled={i < 0 || i >= list.length - 1}
           onClick={() => onGo(list[i + 1].id)}
         />
+
         <button
           type="button"
-          className={`btn ${on ? "" : "btn-primary"}`}
+          className={`btn ${on ? '' : 'btn-primary'}`}
           onClick={() => toggle(h.id)}
         >
-          {on ? "Remove from reel" : "Add to reel"}
+          {on ? 'Remove from reel' : 'Add to reel'}
         </button>
       </div>
+
       <div className="pg-focus-body">
         <div className="pg-focus-prev">
           <div className="pg-fit">
             <FakePreview t={t} />
           </div>
+
           <Transport />
         </div>
+
         <aside className="pg-focus-kills">
           <h3 className="pg-h3">Kills</h3>
+
           <ol>
             {h.kills.map((k, n) => (
               <li key={k.id} data-now={t >= k.t - 0.2 && t < k.t + 1.5}>
@@ -216,6 +239,7 @@ function Focused({
           </ol>
         </aside>
       </div>
+
       <TrimBar h={h} />
     </div>
   );
@@ -228,12 +252,14 @@ function Tray({ onOpen, focus }: { onOpen: (id: string) => void; focus: string |
   const items = enabled
     .map((id) => highlights.find((h) => h.id === id))
     .filter((h): h is Highlight => !!h);
+
   return (
     <section className="pg-tray" aria-label="Reel">
       <div className="pg-tray-head">
         <b>Reel</b>
         <span className="pg-muted">drag to reorder</span>
       </div>
+
       {items.length === 0 ? (
         <p className="pg-tray-empty">Add highlights to build your reel.</p>
       ) : (
@@ -255,7 +281,10 @@ function Tray({ onOpen, focus }: { onOpen: (id: string) => void; focus: string |
                   setOver(i);
                 }}
                 onDrop={() => {
-                  if (drag !== null) move(drag, i);
+                  if (drag !== null) {
+                    move(drag, i);
+                  }
+
                   setDrag(null);
                   setOver(null);
                 }}
@@ -267,14 +296,21 @@ function Tray({ onOpen, focus }: { onOpen: (id: string) => void; focus: string |
                 <span className="pg-tray-grip">
                   <Icon name="grip" />
                 </span>
+
                 <span className="pg-tray-n">{i + 1}</span>
+
                 <button
                   type="button"
                   className="pg-tray-main"
                   onClick={() => onOpen(h.id)}
                   onKeyDown={(e) => {
-                    if (e.altKey && e.key === "ArrowLeft") move(i, i - 1);
-                    if (e.altKey && e.key === "ArrowRight") move(i, i + 1);
+                    if (e.altKey && e.key === 'ArrowLeft') {
+                      move(i, i - 1);
+                    }
+
+                    if (e.altKey && e.key === 'ArrowRight') {
+                      move(i, i + 1);
+                    }
                   }}
                   title="Click to open, Alt+Arrow to reorder"
                 >
@@ -282,6 +318,7 @@ function Tray({ onOpen, focus }: { onOpen: (id: string) => void; focus: string |
                   <span>R{h.round}</span>
                   <span className="pg-muted">{length(c.b - c.a)}</span>
                 </button>
+
                 <button
                   type="button"
                   className="pg-tray-x"
@@ -295,6 +332,7 @@ function Tray({ onOpen, focus }: { onOpen: (id: string) => void; focus: string |
           })}
         </ol>
       )}
+
       <RenderBox compact />
     </section>
   );

@@ -1,40 +1,44 @@
-import { useEffect } from "react";
+import { useEffect } from 'react';
 
-import { Library } from "./components/Library";
-import { DemoView } from "./components/DemoView";
-import { TopBar } from "./components/TopBar";
-import { Tooltips } from "./components/Tooltips";
-import { init, setDrawer, useStore } from "./store";
+import { Library } from './components/Library';
+import { DemoView } from './components/DemoView';
+import { TopBar } from './components/TopBar';
+import { Tooltips } from './components/Tooltips';
+
+import { init, setDrawer, useStore } from './store';
 
 function PlaygroundLink() {
   useEffect(() => {
-    if (new URLSearchParams(window.location.search).has("playground")) {
-      window.location.replace("/playground.html");
+    if (new URLSearchParams(window.location.search).has('playground')) {
+      window.location.replace('/playground.html');
     }
 
     const onKey = (e: KeyboardEvent) => {
-      if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === "p") {
+      if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === 'p') {
         e.preventDefault();
-        window.location.assign("/playground.html");
+
+        window.location.assign('/playground.html');
       }
     };
 
-    window.addEventListener("keydown", onKey);
+    window.addEventListener('keydown', onKey);
 
-    return () => window.removeEventListener("keydown", onKey);
+    return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  if (!import.meta.env.DEV) return null;
+  if (!import.meta.env.DEV) {
+    return null;
+  }
 
   return (
     <a
       href="/playground.html"
       style={{
-        position: "fixed",
+        position: 'fixed',
         right: 6,
         bottom: 4,
         zIndex: 5,
-        color: "var(--ink-3)",
+        color: 'var(--ink-3)',
         fontSize: 11,
         opacity: 0.5,
       }}
@@ -53,18 +57,21 @@ export function App() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setDrawer(false);
+      if (e.key === 'Escape') {
+        setDrawer(false);
+      }
     };
 
-    window.addEventListener("keydown", onKey);
+    window.addEventListener('keydown', onKey);
 
-    return () => window.removeEventListener("keydown", onKey);
+    return () => window.removeEventListener('keydown', onKey);
   }, []);
 
   return (
     <div className="app" data-drawer={drawerOpen}>
       <TopBar />
       <Library />
+
       <button
         type="button"
         className="scrim"
@@ -72,6 +79,7 @@ export function App() {
         tabIndex={-1}
         onClick={() => setDrawer(false)}
       />
+
       <DemoView />
       <Tooltips />
       <PlaygroundLink />

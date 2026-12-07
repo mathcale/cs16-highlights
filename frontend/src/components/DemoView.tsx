@@ -1,9 +1,10 @@
-import { useStore, setMatch, setPlayer } from "../store";
-import { ClipPanel } from "./ClipPanel";
-import { Preview } from "./Preview";
-import { RenderPanel } from "./RenderPanel";
-import { Timeline } from "./Timeline";
-import { clock } from "../format";
+import { ClipPanel } from './ClipPanel';
+import { Preview } from './Preview';
+import { RenderPanel } from './RenderPanel';
+import { Timeline } from './Timeline';
+
+import { useStore, setMatch, setPlayer } from '../store';
+import { clock } from '../format';
 
 export function DemoView() {
   const analysis = useStore((s) => s.analysis);
@@ -11,7 +12,7 @@ export function DemoView() {
   const matchIndex = useStore((s) => s.matchIndex);
   const player = useStore((s) => s.player);
 
-  if (!path || analysis.status === "idle") {
+  if (!path || analysis.status === 'idle') {
     return (
       <main className="main main-empty">
         <p className="empty-title">Pick a demo</p>
@@ -20,7 +21,7 @@ export function DemoView() {
     );
   }
 
-  if (analysis.status === "loading") {
+  if (analysis.status === 'loading') {
     return (
       <main className="main main-empty" aria-busy="true">
         <p className="empty-title">Reading the demo</p>
@@ -29,7 +30,7 @@ export function DemoView() {
     );
   }
 
-  if (analysis.status === "error") {
+  if (analysis.status === 'error') {
     return (
       <main className="main main-empty">
         <p className="empty-title">This demo could not be analyzed</p>
@@ -59,25 +60,30 @@ export function DemoView() {
       <section className="demo-head" aria-label="Demo">
         <div className="demo-head-main">
           <h2 className="demo-title">{match.map}</h2>
+
           <p className="demo-sub">
             {clock(duration)} &middot; {(match.rounds ?? []).length} rounds
-            {!match.roundBased && " (not round based)"}
+            {!match.roundBased && ' (not round based)'}
           </p>
         </div>
+
         <dl className="stats">
           <div>
             <dt>Kills</dt>
             <dd>{kills}</dd>
           </div>
+
           <div>
             <dt>Highlights</dt>
             <dd>{highlights}</dd>
           </div>
         </dl>
+
         <div className="demo-head-controls">
           {matches.length > 1 && (
             <label className="labeled">
               <span>Match</span>
+
               <select
                 className="field"
                 value={matchIndex}
@@ -91,11 +97,13 @@ export function DemoView() {
               </select>
             </label>
           )}
+
           <label className="labeled">
             <span>Player</span>
+
             <select
               className="field"
-              value={player === "" ? String(match.player.slot) : player}
+              value={player === '' ? String(match.player.slot) : player}
               onChange={(e) => void setPlayer(e.target.value)}
             >
               {players.map((p) => (
@@ -106,13 +114,15 @@ export function DemoView() {
             </select>
           </label>
         </div>
-        {warnings.length > 0 && <p className="note note-warn">{warnings.join(" / ")}</p>}
+
+        {warnings.length > 0 && <p className="note note-warn">{warnings.join(' / ')}</p>}
       </section>
 
       <div className="stage">
         <Preview duration={duration} />
         <Timeline match={match} />
       </div>
+
       <aside className="side">
         <ClipPanel duration={duration} />
         <RenderPanel />

@@ -1,6 +1,5 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
-import { clock } from "../../format";
 import {
   DemoChip,
   DemoStats,
@@ -13,8 +12,10 @@ import {
   Transport,
   kindText,
   startDrag,
-} from "../parts";
-import { usePg, useShell, useTime } from "../state";
+} from '../parts';
+
+import { clock } from '../../format';
+import { usePg, useShell, useTime } from '../state';
 
 const LABEL_W = 88;
 const STEPS = [1, 5, 10, 30, 60, 300, 600, 1800, 3600];
@@ -23,7 +24,7 @@ export function Editor() {
   const { highlights, demo } = usePg();
   const { t } = useTime();
   const { setDemoId } = useShell();
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState('');
 
   return (
     <div className="pg-ed">
@@ -34,33 +35,42 @@ export function Editor() {
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
+
         <LibraryList query={query} active={-1} onPick={setDemoId} />
       </aside>
+
       <section className="pg-ed-stage" aria-label="Preview">
         <div className="pg-ed-head">
           <DemoChip />
           <DemoStats />
           <PlayerSelect />
         </div>
+
         <div className="pg-fit">
           <FakePreview t={t} />
         </div>
+
         <Transport />
       </section>
+
       <aside className="pg-ed-side" aria-label="Highlights">
         <div className="pg-panel-head">
           <h2>Highlights</h2>
+
           <span className="pg-muted">
             {highlights.length} in {demo.map}
           </span>
         </div>
+
         <ul className="pg-hlist">
           {highlights.map((h) => (
             <HighlightRow key={h.id} h={h} />
           ))}
         </ul>
+
         <RenderBox />
       </aside>
+
       <Timeline />
     </div>
   );
@@ -79,15 +89,18 @@ function Timeline() {
 
   useEffect(() => {
     const el = scroller.current;
-    if (!el) return;
+    if (!el) {
+      return;
+    }
+
     const sync = () => setView({ left: el.scrollLeft, width: el.clientWidth });
     sync();
-    el.addEventListener("scroll", sync, { passive: true });
+    el.addEventListener('scroll', sync, { passive: true });
     const ro = new ResizeObserver(sync);
     ro.observe(el);
 
     return () => {
-      el.removeEventListener("scroll", sync);
+      el.removeEventListener('scroll', sync);
       ro.disconnect();
     };
   }, []);
@@ -112,23 +125,32 @@ function Timeline() {
 
   useEffect(() => {
     const el = scroller.current;
-    if (!el) return;
+    if (!el) {
+      return;
+    }
+
     const onWheel = (e: WheelEvent) => {
-      if (!e.ctrlKey && !e.metaKey) return;
+      if (!e.ctrlKey && !e.metaKey) {
+        return;
+      }
+
       e.preventDefault();
       const box = el.getBoundingClientRect();
       zoomRef.current(e.deltaY < 0 ? 1.25 : 0.8, e.clientX - box.left);
     };
 
-    el.addEventListener("wheel", onWheel, { passive: false });
+    el.addEventListener('wheel', onWheel, { passive: false });
 
-    return () => el.removeEventListener("wheel", onWheel);
+    return () => el.removeEventListener('wheel', onWheel);
   }, []);
 
   useEffect(() => {
     const el = scroller.current;
     const h = highlights.find((x) => x.id === selId);
-    if (!el || !h) return;
+    if (!el || !h) {
+      return;
+    }
+
     const c = clipOf(h);
     const mid = ((c.a + c.b) / 2) * pps;
     el.scrollLeft = Math.max(0, mid - el.clientWidth / 2);
@@ -137,7 +159,10 @@ function Timeline() {
 
   useEffect(() => {
     const el = scroller.current;
-    if (!el || !playing) return;
+    if (!el || !playing) {
+      return;
+    }
+
     const x = t * pps;
     if (x < el.scrollLeft || x > el.scrollLeft + el.clientWidth - 40) {
       el.scrollLeft = Math.max(0, x - el.clientWidth * 0.2);
@@ -149,8 +174,10 @@ function Timeline() {
   const from = Math.max(0, view.left - 300) / pps;
   const to = (view.left + view.width + 300) / pps;
   const ticks: number[] = [];
-  for (let s = Math.floor(from / step) * step; s <= Math.min(to, demo.duration); s += step)
+
+  for (let s = Math.floor(from / step) * step; s <= Math.min(to, demo.duration); s += step) {
     ticks.push(s);
+  }
 
   const scrub = (e: React.PointerEvent<HTMLDivElement>) => {
     const box = e.currentTarget.getBoundingClientRect();
@@ -159,9 +186,9 @@ function Timeline() {
     startDrag(e, (dx) => at(e.clientX + dx));
   };
 
-  const trim = (side: "a" | "b", id: string, a: number, b: number) => (e: React.PointerEvent) =>
+  const trim = (side: 'a' | 'b', id: string, a: number, b: number) => (e: React.PointerEvent) =>
     startDrag(e, (dx) =>
-      side === "a" ? setTrim(id, a + dx / pps, b) : setTrim(id, a, b + dx / pps),
+      side === 'a' ? setTrim(id, a + dx / pps, b) : setTrim(id, a, b + dx / pps),
     );
 
   const visibleRounds = detail.rounds.filter((r) => r.end >= from && r.start <= to);
@@ -176,10 +203,12 @@ function Timeline() {
         <IconButton name="down" label="Zoom out" onClick={() => zoom(0.7)} />
         <span className="pg-zoom">{pps < 1 ? pps.toFixed(2) : pps.toFixed(1)} px/s</span>
         <IconButton name="up" label="Zoom in" onClick={() => zoom(1.4)} />
+
         <button type="button" className="btn" onClick={() => zoom(fit / pps)}>
           Fit
         </button>
       </div>
+
       <div className="pg-tl-body">
         <div className="pg-tl-labels" style={{ width: LABEL_W }}>
           <span className="pg-tl-ruler-label" />
@@ -187,6 +216,7 @@ function Timeline() {
           <span>Kills</span>
           <span>Clips</span>
         </div>
+
         <div className="pg-tl-scroll" ref={scroller}>
           <div className="pg-tl-inner" style={{ width }} onPointerDown={scrub}>
             <div className="pg-tl-ruler">
@@ -196,6 +226,7 @@ function Timeline() {
                 </span>
               ))}
             </div>
+
             <div className="pg-tl-track">
               {visibleRounds.map((r) => (
                 <span
@@ -204,10 +235,11 @@ function Timeline() {
                   data-won={r.won}
                   style={{ left: r.start * pps, width: Math.max(1, (r.end - r.start) * pps - 1) }}
                 >
-                  {(r.end - r.start) * pps > 22 ? r.n : ""}
+                  {(r.end - r.start) * pps > 22 ? r.n : ''}
                 </span>
               ))}
             </div>
+
             <div className="pg-tl-track">
               {visibleKills.map((k) => (
                 <i
@@ -219,6 +251,7 @@ function Timeline() {
                 />
               ))}
             </div>
+
             <div className="pg-tl-track">
               {highlights.map((h) => {
                 const c = clipOf(h);
@@ -240,15 +273,17 @@ function Timeline() {
                     title={`${kindText(h.kind)} R${h.round} (double click to toggle)`}
                   >
                     {w > 40 && <b>{kindText(h.kind)}</b>}
+
                     {sel && (
                       <>
                         <span
                           className="pg-handle pg-handle-a"
-                          onPointerDown={trim("a", h.id, c.a, c.b)}
+                          onPointerDown={trim('a', h.id, c.a, c.b)}
                         />
+
                         <span
                           className="pg-handle pg-handle-b"
-                          onPointerDown={trim("b", h.id, c.a, c.b)}
+                          onPointerDown={trim('b', h.id, c.a, c.b)}
                         />
                       </>
                     )}
@@ -256,6 +291,7 @@ function Timeline() {
                 );
               })}
             </div>
+
             <i className="pg-playhead pg-tl-playhead" style={{ left: t * pps }} />
           </div>
         </div>

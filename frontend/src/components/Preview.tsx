@@ -1,16 +1,17 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { clock, clockFine } from "../format";
-import { previewEngine, type PlayState } from "../preview/engine";
-import { debugLog } from "../preview/log";
-import { seekPending, seekPreview } from "../preview/seeker";
-import { PreviewError } from "../preview/support";
-import { setCursor, setVolume, useStore } from "../store";
+import { previewEngine, type PlayState } from '../preview/engine';
+import { debugLog } from '../preview/log';
+import { seekPending, seekPreview } from '../preview/seeker';
+import { PreviewError } from '../preview/support';
+
+import { clock, clockFine } from '../format';
+import { setCursor, setVolume, useStore } from '../store';
 
 type Phase =
-  | { name: "loading"; message: string }
-  | { name: "ready" }
-  | { name: "error"; message: string; kind: PreviewError["kind"] };
+  | { name: 'loading'; message: string }
+  | { name: 'ready' }
+  | { name: 'error'; message: string; kind: PreviewError['kind'] };
 
 const POLL_MS = 100;
 const RESIZE_DEBOUNCE_MS = 150;
@@ -24,7 +25,7 @@ export function Preview({ duration }: { duration: number }) {
   const seekProgress = useStore((s) => s.seekProgress);
   const volume = useStore((s) => s.volume);
 
-  const [phase, setPhase] = useState<Phase>({ name: "loading", message: "Starting" });
+  const [phase, setPhase] = useState<Phase>({ name: 'loading', message: 'Starting' });
   const [play, setPlay] = useState<PlayState | null>(null);
   const [scrub, setScrub] = useState<number | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -38,7 +39,10 @@ export function Preview({ duration }: { duration: number }) {
 
   useEffect(() => {
     const host = hostRef.current;
-    if (!host) return;
+    if (!host) {
+      return;
+    }
+
     const canvas = previewEngine.canvas;
     host.prepend(canvas);
 
@@ -50,7 +54,10 @@ export function Preview({ duration }: { duration: number }) {
 
   useEffect(() => {
     const host = hostRef.current;
-    if (!host) return;
+    if (!host) {
+      return;
+    }
+
     let timer: ReturnType<typeof setTimeout> | undefined;
     const apply = () => {
       const r = host.getBoundingClientRect();
@@ -71,56 +78,85 @@ export function Preview({ duration }: { duration: number }) {
   }, [phase.name]);
 
   useEffect(() => {
-    if (!path) return;
+    if (!path) {
+      return;
+    }
+
     if (previewEngine.path === path && previewEngine.state()?.playing) {
-      setPhase({ name: "ready" });
+      setPhase({ name: 'ready' });
 
       return;
     }
 
     let alive = true;
-    setPhase({ name: "loading", message: "Starting" });
+    setPhase({ name: 'loading', message: 'Starting' });
     setPlay(null);
     previewEngine
       .load({
         path,
-        onProgress: (message) => alive && setPhase({ name: "loading", message }),
+        onProgress: (message) => alive && setPhase({ name: 'loading', message }),
       })
       .then(() => {
-        if (!alive) return;
-        setPhase({ name: "ready" });
+        if (!alive) {
+          return;
+        }
+
+        setPhase({ name: 'ready' });
         const target = pendingSeek.current;
         pendingSeek.current = null;
-        if (target !== null) seekPreview(target);
+
+        if (target !== null) {
+          seekPreview(target);
+        }
       })
       .catch((err: unknown) => {
-        if (!alive || (err instanceof PreviewError && err.message === "cancelled")) return;
-        debugLog("preview load failed", err);
+        if (!alive || (err instanceof PreviewError && err.message === 'cancelled')) {
+          return;
+        }
+
+        debugLog('preview load failed', err);
         setPhase({
-          name: "error",
+          name: 'error',
           message: err instanceof Error ? err.message : String(err),
-          kind: err instanceof PreviewError ? err.kind : "engine",
+          kind: err instanceof PreviewError ? err.kind : 'engine',
         });
       });
+
     return () => {
       alive = false;
     };
   }, [path, attempt]);
 
   useEffect(() => {
-    if (seek.n === handledSeek.current) return;
+    if (seek.n === handledSeek.current) {
+      return;
+    }
+
     handledSeek.current = seek.n;
-    if (phase.name === "ready") seekPreview(seek.time);
-    else pendingSeek.current = seek.time;
+
+    if (phase.name === 'ready') {
+      seekPreview(seek.time);
+    } else {
+      pendingSeek.current = seek.time;
+    }
   }, [seek, phase.name]);
 
   useEffect(() => {
-    if (phase.name !== "ready") return;
+    if (phase.name !== 'ready') {
+      return;
+    }
+
     const id = setInterval(() => {
       const s = previewEngine.state();
-      if (!s) return;
+      if (!s) {
+        return;
+      }
+
       setPlay(s);
-      if (!dragging.current && !s.paused && !seekPending()) setCursor(s.time);
+
+      if (!dragging.current && !s.paused && !seekPending()) {
+        setCursor(s.time);
+      }
     }, POLL_MS);
 
     return () => clearInterval(id);
@@ -137,24 +173,33 @@ export function Preview({ duration }: { duration: number }) {
     dragging.current = false;
   }, []);
 
-  const ready = phase.name === "ready";
+  const ready = phase.name === 'ready';
 
   const toggle = useCallback(() => {
     const s = previewEngine.state();
-    if (s && !s.paused && !s.ended) previewEngine.pause();
-    else previewEngine.play();
+    if (s && !s.paused && !s.ended) {
+      previewEngine.pause();
+    } else {
+      previewEngine.play();
+    }
   }, []);
 
   const onKeyDown = (e: React.KeyboardEvent) => {
-    if (!ready || e.altKey || e.ctrlKey || e.metaKey) return;
-    if (e.key === " ") {
+    if (!ready || e.altKey || e.ctrlKey || e.metaKey) {
+      return;
+    }
+
+    if (e.key === ' ') {
       // A focused button already turns Space into a click.
-      if (e.target instanceof HTMLButtonElement) return;
+      if (e.target instanceof HTMLButtonElement) {
+        return;
+      }
+
       e.preventDefault();
       toggle();
-    } else if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+    } else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
       e.preventDefault();
-      const dir = e.key === "ArrowLeft" ? -1 : 1;
+      const dir = e.key === 'ArrowLeft' ? -1 : 1;
       const s = previewEngine.state();
       const base = s && !s.paused ? s.time : cursor;
       commit(Math.min(Math.max(0, base + dir * KEY_SEEK_SECONDS), length));
@@ -167,44 +212,50 @@ export function Preview({ duration }: { duration: number }) {
         className="preview"
         ref={hostRef}
         onClick={(e) => {
-          if (ready && e.target instanceof HTMLCanvasElement) toggle();
+          if (ready && e.target instanceof HTMLCanvasElement) {
+            toggle();
+          }
         }}
       >
-        {phase.name === "loading" && (
+        {phase.name === 'loading' && (
           <div className="preview-body" role="status">
             <p className="preview-title">Loading preview</p>
             <p className="preview-sub">{phase.message}</p>
           </div>
         )}
+
         {ready && seeking && (
           <div className="preview-seeking" role="status">
             {seekProgress > 0 && seekProgress < 1
               ? `Seeking ${Math.round(seekProgress * 100)}%`
-              : "Seeking..."}
+              : 'Seeking...'}
           </div>
         )}
-        {phase.name === "error" && (
+
+        {phase.name === 'error' && (
           <div className="preview-body" role="alert">
             <p className="preview-title">The preview could not start</p>
             <p className="preview-sub preview-error">{phase.message}</p>
+
             <button
               type="button"
               className="btn"
               onClick={() =>
-                phase.kind === "engine" ? location.reload() : setAttempt((a) => a + 1)
+                phase.kind === 'engine' ? location.reload() : setAttempt((a) => a + 1)
               }
             >
-              {phase.kind === "engine" ? "Reload app" : "Try again"}
+              {phase.kind === 'engine' ? 'Reload app' : 'Try again'}
             </button>
           </div>
         )}
       </div>
+
       <div className="controlbar">
         <button
           type="button"
           className="btn btn-icon"
-          aria-label={playing ? "Pause" : "Play"}
-          data-tip={playing ? "Pause (Space)" : "Play (Space)"}
+          aria-label={playing ? 'Pause' : 'Play'}
+          data-tip={playing ? 'Pause (Space)' : 'Play (Space)'}
           disabled={!ready}
           onClick={toggle}
         >
@@ -218,6 +269,7 @@ export function Preview({ duration }: { duration: number }) {
             </svg>
           )}
         </button>
+
         <input
           type="range"
           className="preview-seek"
@@ -230,29 +282,38 @@ export function Preview({ duration }: { duration: number }) {
           aria-valuetext={clock(shown)}
           style={
             {
-              "--fill": `${Math.min(100, (shown / Math.max(length, 0.1)) * 100)}%`,
+              '--fill': `${Math.min(100, (shown / Math.max(length, 0.1)) * 100)}%`,
             } as React.CSSProperties
           }
           onPointerDown={() => (dragging.current = true)}
           onPointerUp={(e) => commit(Number(e.currentTarget.value))}
           onKeyDown={(e) => {
-            if (e.key === "ArrowLeft" || e.key === "ArrowRight") e.preventDefault();
+            if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+              e.preventDefault();
+            }
           }}
           onChange={(e) => {
             const t = Number(e.currentTarget.value);
-            if (dragging.current) setScrub(t);
-            else commit(t);
+
+            if (dragging.current) {
+              setScrub(t);
+            } else {
+              commit(t);
+            }
           }}
         />
+
         <p className="readout" aria-live="off">
           <span>{clockFine(shown)}</span> / {clock(length)}
         </p>
+
         <label className="volume" data-tip={`Volume ${Math.round(volume * 100)}%`}>
           <svg viewBox="0 0 16 16" aria-hidden="true">
             <path d="M2 6h3l4-3v10l-4-3H2z" />
             {volume > 0 && <path d="M11 5.5a3.5 3.5 0 0 1 0 5" />}
             {volume > 0.5 && <path d="M12.5 3.5a6 6 0 0 1 0 9" />}
           </svg>
+
           <input
             type="range"
             className="volume-range"
@@ -262,7 +323,7 @@ export function Preview({ duration }: { duration: number }) {
             step={0.05}
             value={volume}
             aria-valuetext={`${Math.round(volume * 100)}%`}
-            style={{ "--fill": `${volume * 100}%` } as React.CSSProperties}
+            style={{ '--fill': `${volume * 100}%` } as React.CSSProperties}
             onChange={(e) => setVolume(Number(e.currentTarget.value))}
           />
         </label>

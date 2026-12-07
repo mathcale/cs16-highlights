@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 
-import { clock, date, kindLabel, length, size, weaponName } from "../format";
-import { LIBRARY, PLAYER, type Highlight, type Kill } from "./mock";
-import { useRoundAt, usePg, useShell, useTime } from "./state";
+import { clock, date, kindLabel, length, size, weaponName } from '../format';
+import { LIBRARY, PLAYER, type Highlight, type Kill } from './mock';
+import { useRoundAt, usePg, useShell, useTime } from './state';
 
 const ICONS: Record<string, ReactNode> = {
   play: <path d="M7 5l11 7-11 7z" />,
@@ -58,7 +58,7 @@ export function IconButton({
   onClick,
   pressed,
   disabled,
-  className = "",
+  className = '',
 }: {
   name: string;
   label: string;
@@ -83,24 +83,24 @@ export function IconButton({
 }
 
 const TIER: Record<string, string> = {
-  ace: "top",
-  penta_kill: "top",
-  quad_kill: "top",
-  clutch: "cool",
-  triple_kill: "mid",
-  awp_multi: "mid",
-  headshot_streak: "hs",
-  knife_kill: "low",
-  custom: "plain",
+  ace: 'top',
+  penta_kill: 'top',
+  quad_kill: 'top',
+  clutch: 'cool',
+  triple_kill: 'mid',
+  awp_multi: 'mid',
+  headshot_streak: 'hs',
+  knife_kill: 'low',
+  custom: 'plain',
 };
 
 export function kindText(kind: string): string {
-  return kind === "custom" ? "CLIP" : kindLabel(kind);
+  return kind === 'custom' ? 'CLIP' : kindLabel(kind);
 }
 
-export function KindBadge({ kind, className = "" }: { kind: string; className?: string }) {
+export function KindBadge({ kind, className = '' }: { kind: string; className?: string }) {
   return (
-    <span className={`pg-kind ${className}`} data-tier={TIER[kind] ?? "plain"}>
+    <span className={`pg-kind ${className}`} data-tier={TIER[kind] ?? 'plain'}>
       {kindText(kind)}
     </span>
   );
@@ -108,22 +108,22 @@ export function KindBadge({ kind, className = "" }: { kind: string; className?: 
 
 export function kindTitle(h: Highlight): string {
   switch (h.kind) {
-    case "ace":
-      return "Ace";
-    case "quad_kill":
-      return "Quad kill";
-    case "triple_kill":
-      return "Triple kill";
-    case "clutch":
+    case 'ace':
+      return 'Ace';
+    case 'quad_kill':
+      return 'Quad kill';
+    case 'triple_kill':
+      return 'Triple kill';
+    case 'clutch':
       return `Clutch 1v${h.kills.length}`;
-    case "headshot_streak":
-      return "Headshot streak";
-    case "knife_kill":
-      return "Knife kill";
-    case "awp_multi":
-      return "AWP multi-kill";
-    case "custom":
-      return "Custom clip";
+    case 'headshot_streak':
+      return 'Headshot streak';
+    case 'knife_kill':
+      return 'Knife kill';
+    case 'awp_multi':
+      return 'AWP multi-kill';
+    case 'custom':
+      return 'Custom clip';
     default:
       return h.kind;
   }
@@ -133,8 +133,9 @@ export function KillPips({ kills, max = 5 }: { kills: Kill[]; max?: number }) {
   return (
     <span className="pg-pips" aria-label={`${kills.length} kills`}>
       {kills.slice(0, max).map((k) => (
-        <i key={k.id} data-hs={k.hs} title={`${weaponName(k.weapon)} ${k.hs ? "HS" : ""}`} />
+        <i key={k.id} data-hs={k.hs} title={`${weaponName(k.weapon)} ${k.hs ? 'HS' : ''}`} />
       ))}
+
       {kills.length > max && <b>+{kills.length - max}</b>}
     </span>
   );
@@ -150,7 +151,7 @@ export function Check({ on }: { on: boolean }) {
 
 export function FakePreview({
   t,
-  className = "",
+  className = '',
   children,
 }: {
   t: number;
@@ -161,19 +162,22 @@ export function FakePreview({
   const round = useRoundAt(t);
   const feed = detail.kills.filter((k) => k.t <= t && t - k.t < 5);
   const hue = (demo.map.length * 37) % 40;
-  const style = { "--pg-hue": hue } as CSSProperties;
+  const style = { '--pg-hue': hue } as CSSProperties;
   const inRound = Math.max(0, t - round.start);
 
   return (
     <div className={`pg-prev ${className}`} style={style}>
       <div className="pg-prev-scene" />
+
       <div className="pg-prev-top">
         <span>
-          {round.side} {round.won ? "W" : "L"}
+          {round.side} {round.won ? 'W' : 'L'}
         </span>
+
         <b>{clock(inRound)}</b>
         <span>Round {round.n}</span>
       </div>
+
       <ul className="pg-prev-feed">
         {feed.map((k) => (
           <li key={k.id}>
@@ -184,17 +188,21 @@ export function FakePreview({
           </li>
         ))}
       </ul>
+
       <div className="pg-prev-cross" />
+
       <div className="pg-prev-hud pg-prev-hp">
         <b>100</b>
         <span>HP</span>
         <b>87</b>
         <span>AP</span>
       </div>
+
       <div className="pg-prev-hud pg-prev-ammo">
         <b>{Math.max(0, 30 - (Math.floor(t * 2) % 31))}</b>
         <span>/ 90</span>
       </div>
+
       <span className="pg-prev-tag">preview placeholder</span>
       {children}
     </div>
@@ -208,13 +216,17 @@ export function Transport({ compact = false }: { compact?: boolean }) {
     const ks = detail.kills;
     const target =
       dir === 1 ? ks.find((k) => k.t > t + 0.5) : [...ks].reverse().find((k) => k.t < t - 0.5);
-    if (target) seek(target.t - 1.5);
+    if (target) {
+      seek(target.t - 1.5);
+    }
   };
 
   const toggle = () => {
     if (!playing && sel) {
       const c = clipOf(sel);
-      if (t >= c.b - 0.05) seek(c.a);
+      if (t >= c.b - 0.05) {
+        seek(c.a);
+      }
     }
 
     setPlaying(!playing);
@@ -223,13 +235,16 @@ export function Transport({ compact = false }: { compact?: boolean }) {
   return (
     <div className="pg-transport" data-compact={compact}>
       <IconButton name="prev" label="Previous kill" onClick={() => jump(-1)} />
+
       <IconButton
-        name={playing ? "pause" : "play"}
-        label={playing ? "Pause" : "Play"}
+        name={playing ? 'pause' : 'play'}
+        label={playing ? 'Pause' : 'Play'}
         onClick={toggle}
         className="pg-play"
       />
+
       <IconButton name="next" label="Next kill" onClick={() => jump(1)} />
+
       <span className="pg-readout">
         {clock(t)}
         <span> / {clock(demo.duration)}</span>
@@ -244,12 +259,12 @@ export function startDrag(e: React.PointerEvent, onMove: (dx: number) => void) {
   const x0 = e.clientX;
   const move = (ev: PointerEvent) => onMove(ev.clientX - x0);
   const up = () => {
-    window.removeEventListener("pointermove", move);
-    window.removeEventListener("pointerup", up);
+    window.removeEventListener('pointermove', move);
+    window.removeEventListener('pointerup', up);
   };
 
-  window.addEventListener("pointermove", move);
-  window.addEventListener("pointerup", up);
+  window.addEventListener('pointermove', move);
+  window.addEventListener('pointerup', up);
 }
 
 export function TrimBar({ h }: { h: Highlight }) {
@@ -263,11 +278,11 @@ export function TrimBar({ h }: { h: Highlight }) {
   const span = hi - lo;
   const pct = (x: number) => `${((x - lo) / span) * 100}%`;
   const secPerPx = () => span / (ref.current?.clientWidth || 1);
-  const handle = (side: "a" | "b") => (e: React.PointerEvent) => {
+  const handle = (side: 'a' | 'b') => (e: React.PointerEvent) => {
     const base = { ...c };
     const k = secPerPx();
     startDrag(e, (dx) =>
-      side === "a"
+      side === 'a'
         ? setTrim(h.id, base.a + dx * k, base.b)
         : setTrim(h.id, base.a, base.b + dx * k),
     );
@@ -275,7 +290,10 @@ export function TrimBar({ h }: { h: Highlight }) {
 
   const scrub = (e: React.PointerEvent) => {
     const box = ref.current?.getBoundingClientRect();
-    if (!box) return;
+    if (!box) {
+      return;
+    }
+
     const at = (x: number) => seek(lo + ((x - box.left) / box.width) * span);
     at(e.clientX);
     startDrag(e, (dx) => at(e.clientX + dx));
@@ -289,28 +307,35 @@ export function TrimBar({ h }: { h: Highlight }) {
           data-on={isOn(h.id)}
           style={{ left: pct(c.a), width: `${((c.b - c.a) / span) * 100}%` }}
         />
+
         {h.kills.map((k) => (
           <i key={k.id} className="pg-trim-kill" data-hs={k.hs} style={{ left: pct(k.t) }} />
         ))}
+
         <span
           className="pg-handle pg-handle-a"
           style={{ left: pct(c.a) }}
-          onPointerDown={handle("a")}
+          onPointerDown={handle('a')}
           aria-label="Trim start"
         />
+
         <span
           className="pg-handle pg-handle-b"
           style={{ left: pct(c.b) }}
-          onPointerDown={handle("b")}
+          onPointerDown={handle('b')}
           aria-label="Trim end"
         />
+
         <i className="pg-playhead" style={{ left: pct(Math.min(hi, Math.max(lo, t))) }} />
       </div>
+
       <div className="pg-trim-read">
         <span>{clock(lo)}</span>
+
         <span>
           in {clock(c.a)} &middot; out {clock(c.b)} &middot; {length(c.b - c.a)}
         </span>
+
         <span>{clock(hi)}</span>
       </div>
     </div>
@@ -323,30 +348,33 @@ export function RenderBox({ compact = false }: { compact?: boolean }) {
 
   return (
     <div className="pg-render" data-compact={compact} data-status={render.status}>
-      {render.status === "running" && (
+      {render.status === 'running' && (
         <div className="pg-bar" role="progressbar" aria-valuenow={Math.round(render.pct)}>
           <i style={{ width: `${render.pct}%` }} />
         </div>
       )}
+
       <div className="pg-render-row">
         <span className="pg-render-sum">
-          {n} clip{n === 1 ? "" : "s"} &middot; {clock(total)}
+          {n} clip{n === 1 ? '' : 's'} &middot; {clock(total)}
         </span>
-        {render.status === "done" ? <span className="pg-render-done">Rendered (mock)</span> : null}
+
+        {render.status === 'done' ? <span className="pg-render-done">Rendered (mock)</span> : null}
+
         <button
           type="button"
           className="btn btn-primary"
-          disabled={n === 0 || render.status === "running"}
+          disabled={n === 0 || render.status === 'running'}
           onClick={startRender}
         >
-          {render.status === "running" ? `Rendering ${Math.round(render.pct)}%` : "Render"}
+          {render.status === 'running' ? `Rendering ${Math.round(render.pct)}%` : 'Render'}
         </button>
       </div>
     </div>
   );
 }
 
-export function DemoChip({ className = "" }: { className?: string }) {
+export function DemoChip({ className = '' }: { className?: string }) {
   const { demo } = usePg();
   const { setPalette } = useShell();
 
@@ -373,14 +401,17 @@ export function DemoStats() {
         <dt>Rounds</dt>
         <dd>{detail.rounds.length}</dd>
       </div>
+
       <div>
         <dt>Kills</dt>
         <dd>{detail.kills.length}</dd>
       </div>
+
       <div>
         <dt>Highlights</dt>
         <dd>{highlights.length}</dd>
       </div>
+
       <div>
         <dt>Length</dt>
         <dd>{clock(demo.duration)}</dd>
@@ -393,6 +424,7 @@ export function PlayerSelect() {
   return (
     <label className="labeled">
       <span>Player</span>
+
       <select className="field" defaultValue="0" aria-label="Player">
         <option value="0">{PLAYER}</option>
         <option value="1">kolbasa</option>
@@ -403,10 +435,10 @@ export function PlayerSelect() {
 }
 
 export function LibraryList({
-  query = "",
+  query = '',
   onPick,
   active,
-  className = "",
+  className = '',
 }: {
   query?: string;
   onPick: (id: string) => void;
@@ -417,9 +449,12 @@ export function LibraryList({
   const rows = useMemo(() => filterLibrary(query), [query]);
   const ref = useRef<HTMLUListElement>(null);
   useEffect(() => {
-    ref.current?.querySelector('[data-active="true"]')?.scrollIntoView({ block: "nearest" });
+    ref.current?.querySelector('[data-active="true"]')?.scrollIntoView({ block: 'nearest' });
   }, [active]);
-  if (rows.length === 0) return <p className="note pg-pad">No demo matches "{query}".</p>;
+
+  if (rows.length === 0) {
+    return <p className="note pg-pad">No demo matches "{query}".</p>;
+  }
 
   return (
     <ul className={`pg-lib ${className}`} ref={ref}>
@@ -435,6 +470,7 @@ export function LibraryList({
             <span className="pg-lib-map">{d.map}</span>
             <span className="pg-lib-dur">{clock(d.duration)}</span>
             <span className="pg-lib-name">{d.server}</span>
+
             <span className="pg-lib-meta">
               {date(d.date)} &middot; {size(d.size)} &middot; {d.hls.length} hl
             </span>
@@ -447,19 +483,21 @@ export function LibraryList({
 
 export function filterLibrary(query: string) {
   const q = query.trim().toLowerCase();
-  if (!q) return LIBRARY;
+  if (!q) {
+    return LIBRARY;
+  }
 
   return LIBRARY.filter((d) => `${d.map} ${d.server} ${d.file}`.toLowerCase().includes(q));
 }
 
 export function Palette() {
   const { palette, setPalette, setDemoId, demoId } = useShell();
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState('');
   const [active, setActive] = useState(0);
   const input = useRef<HTMLInputElement>(null);
   useEffect(() => {
     if (palette) {
-      setQuery("");
+      setQuery('');
       setActive(
         Math.max(
           0,
@@ -470,7 +508,11 @@ export function Palette() {
       input.current?.focus();
     }
   }, [palette, demoId]);
-  if (!palette) return null;
+
+  if (!palette) {
+    return null;
+  }
+
   const rows = filterLibrary(query);
   const pick = (id: string) => {
     setDemoId(id);
@@ -485,18 +527,22 @@ export function Palette() {
         aria-label="Library"
         onMouseDown={(e) => e.stopPropagation()}
         onKeyDown={(e) => {
-          if (e.key === "Escape") setPalette(false);
-          else if (e.key === "ArrowDown") {
+          if (e.key === 'Escape') {
+            setPalette(false);
+          } else if (e.key === 'ArrowDown') {
             e.preventDefault();
             setActive((a) => Math.min(rows.length - 1, a + 1));
-          } else if (e.key === "ArrowUp") {
+          } else if (e.key === 'ArrowUp') {
             e.preventDefault();
             setActive((a) => Math.max(0, a - 1));
-          } else if (e.key === "Enter" && rows[active]) pick(rows[active].id);
+          } else if (e.key === 'Enter' && rows[active]) {
+            pick(rows[active].id);
+          }
         }}
       >
         <div className="pg-palette-input">
           <Icon name="search" />
+
           <input
             ref={input}
             value={query}
@@ -506,8 +552,10 @@ export function Palette() {
               setActive(0);
             }}
           />
+
           <kbd>Esc</kbd>
         </div>
+
         <LibraryList query={query} onPick={pick} active={active} className="pg-palette-list" />
       </div>
     </div>
@@ -531,12 +579,15 @@ export function HighlightRow({ h, dense = false }: { h: Highlight; dense?: boole
       >
         <Check on={on} />
       </button>
+
       <button type="button" className="pg-hrow-main" onClick={() => select(h.id)}>
         <KindBadge kind={h.kind} />
         <span className="pg-hrow-title">{kindTitle(h)}</span>
+
         <span className="pg-hrow-sub">
           R{h.round} &middot; {clock(h.start)} &middot; {length(c.b - c.a)}
         </span>
+
         {!dense && <KillPips kills={h.kills} />}
         {h.score > 0 && <span className="pg-score">{h.score}</span>}
       </button>

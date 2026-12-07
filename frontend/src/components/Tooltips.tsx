@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 const SHOW_DELAY_MS = 350;
 const MARGIN_PX = 8;
@@ -25,8 +25,11 @@ export function Tooltips() {
     };
 
     const show = (el: Element, x: number) => {
-      const text = el.getAttribute("data-tip");
-      if (!text) return;
+      const text = el.getAttribute('data-tip');
+      if (!text) {
+        return;
+      }
+
       const r = el.getBoundingClientRect();
       const anchor = x >= r.left && x <= r.right ? x : r.left + r.width / 2;
       timer = setTimeout(
@@ -36,9 +39,13 @@ export function Tooltips() {
     };
 
     const onOver = (e: PointerEvent) => {
-      const el = e.target instanceof Element ? e.target.closest("[data-tip]") : null;
-      if (el === current) return;
+      const el = e.target instanceof Element ? e.target.closest('[data-tip]') : null;
+      if (el === current) {
+        return;
+      }
+
       hide();
+
       if (el) {
         current = el;
         show(el, e.clientX);
@@ -46,8 +53,9 @@ export function Tooltips() {
     };
 
     const onFocus = (e: FocusEvent) => {
-      const el = e.target instanceof Element ? e.target.closest("[data-tip]") : null;
+      const el = e.target instanceof Element ? e.target.closest('[data-tip]') : null;
       hide();
+
       if (el) {
         current = el;
         const r = el.getBoundingClientRect();
@@ -55,37 +63,43 @@ export function Tooltips() {
       }
     };
 
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && hide();
-    document.addEventListener("pointerover", onOver);
-    document.addEventListener("pointerdown", hide, true);
-    document.addEventListener("focusin", onFocus);
-    document.addEventListener("focusout", hide);
-    document.addEventListener("keydown", onKey);
-    window.addEventListener("scroll", hide, true);
-    window.addEventListener("blur", hide);
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && hide();
+    document.addEventListener('pointerover', onOver);
+    document.addEventListener('pointerdown', hide, true);
+    document.addEventListener('focusin', onFocus);
+    document.addEventListener('focusout', hide);
+    document.addEventListener('keydown', onKey);
+    window.addEventListener('scroll', hide, true);
+    window.addEventListener('blur', hide);
 
     return () => {
       clearTimeout(timer);
-      document.removeEventListener("pointerover", onOver);
-      document.removeEventListener("pointerdown", hide, true);
-      document.removeEventListener("focusin", onFocus);
-      document.removeEventListener("focusout", hide);
-      document.removeEventListener("keydown", onKey);
-      window.removeEventListener("scroll", hide, true);
-      window.removeEventListener("blur", hide);
+      document.removeEventListener('pointerover', onOver);
+      document.removeEventListener('pointerdown', hide, true);
+      document.removeEventListener('focusin', onFocus);
+      document.removeEventListener('focusout', hide);
+      document.removeEventListener('keydown', onKey);
+      window.removeEventListener('scroll', hide, true);
+      window.removeEventListener('blur', hide);
     };
   }, []);
 
   useLayoutEffect(() => {
     const box = boxRef.current;
-    if (!tip || !box) return;
+    if (!tip || !box) {
+      return;
+    }
+
     const { width, height } = box.getBoundingClientRect();
     const maxLeft = Math.max(MARGIN_PX, window.innerWidth - width - MARGIN_PX);
     setLeft(Math.min(Math.max(MARGIN_PX, tip.x - width / 2), maxLeft));
     setFlip(tip.bottom + GAP_PX + height > window.innerHeight - MARGIN_PX && tip.top > height);
   }, [tip]);
 
-  if (!tip) return null;
+  if (!tip) {
+    return null;
+  }
+
   const style: React.CSSProperties = {
     left,
     ...(flip ? { bottom: window.innerHeight - tip.top + GAP_PX } : { top: tip.bottom + GAP_PX }),
