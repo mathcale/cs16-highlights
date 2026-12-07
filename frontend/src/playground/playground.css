@@ -1,13 +1,9 @@
-/* Layout playground. Tokens come from ../styles.css; every class here is prefixed pg-. */
-
 :root {
   --pg-cool: #7cc4ff;
   --pg-win: #5fcf8f;
   --pg-loss: #e0786c;
   --pg-tabs-h: 2.75rem;
 }
-
-/* Shell */
 
 .pg-root {
   display: grid;
@@ -95,8 +91,6 @@ kbd {
   min-height: 0;
   overflow: hidden;
 }
-
-/* Small pieces */
 
 .pg-muted {
   color: var(--ink-3);
@@ -306,8 +300,6 @@ kbd {
   font-weight: 700;
 }
 
-/* Preview placeholder */
-
 .pg-fit {
   display: grid;
   flex: 1;
@@ -339,15 +331,30 @@ kbd {
   inset: 0;
   background:
     radial-gradient(60% 40% at 50% 100%, rgba(0, 0, 0, 0.55), transparent),
-    linear-gradient(180deg, transparent 52%, hsl(var(--pg-hue, 30) 22% 22%) 52%, hsl(var(--pg-hue, 30) 24% 12%)),
-    linear-gradient(180deg, hsl(calc(var(--pg-hue, 30) + 190) 35% 30%), hsl(calc(var(--pg-hue, 30) + 200) 30% 52%) 52%);
+    linear-gradient(
+      180deg,
+      transparent 52%,
+      hsl(var(--pg-hue, 30) 22% 22%) 52%,
+      hsl(var(--pg-hue, 30) 24% 12%)
+    ),
+    linear-gradient(
+      180deg,
+      hsl(calc(var(--pg-hue, 30) + 190) 35% 30%),
+      hsl(calc(var(--pg-hue, 30) + 200) 30% 52%) 52%
+    );
 }
 
 .pg-prev-scene::before {
   position: absolute;
   inset: 0;
-  background:
-    linear-gradient(90deg, transparent 12%, rgba(0, 0, 0, 0.28) 12% 30%, transparent 30% 62%, rgba(0, 0, 0, 0.22) 62% 80%, transparent 80%);
+  background: linear-gradient(
+    90deg,
+    transparent 12%,
+    rgba(0, 0, 0, 0.28) 12% 30%,
+    transparent 30% 62%,
+    rgba(0, 0, 0, 0.22) 62% 80%,
+    transparent 80%
+  );
   clip-path: polygon(0 28%, 100% 18%, 100% 52%, 0 52%);
   content: "";
 }
@@ -475,8 +482,6 @@ kbd {
   letter-spacing: 0.12em;
   text-transform: uppercase;
 }
-
-/* Transport and trim */
 
 .pg-transport {
   display: flex;
@@ -668,8 +673,6 @@ kbd {
   font-size: 1.25rem;
 }
 
-/* Highlight rows */
-
 .pg-hlist {
   display: grid;
   flex: 1;
@@ -755,8 +758,6 @@ kbd {
 .pg-hrow-main .pg-score {
   grid-area: score;
 }
-
-/* Library list and palette */
 
 .pg-lib {
   display: grid;
@@ -858,8 +859,6 @@ kbd {
 .pg-palette-list {
   padding: 0.4rem;
 }
-
-/* 1. Editor */
 
 .pg-ed {
   display: grid;
@@ -1167,8 +1166,6 @@ kbd {
     gap: 0.9rem;
   }
 }
-
-/* 2. Reel */
 
 .pg-reel {
   display: grid;
@@ -1506,8 +1503,6 @@ button[data-now="true"] {
   }
 }
 
-/* 3. Rounds */
-
 .pg-rounds {
   display: grid;
   grid-template-columns: clamp(20rem, 30vw, 28rem) minmax(0, 1fr);
@@ -1759,8 +1754,6 @@ button[data-now="true"] {
     grid-template-columns: minmax(0, 1fr);
   }
 }
-
-/* 4. Focus */
 
 .pg-fx {
   position: relative;
@@ -2037,8 +2030,6 @@ button[data-now="true"] {
     gap: 0.5rem;
   }
 }
-
-/* 5. Dashboard */
 
 .pg-dash {
   display: flex;

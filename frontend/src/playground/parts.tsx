@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+
 import { clock, date, kindLabel, length, size, weaponName } from "../format";
 import { LIBRARY, PLAYER, type Highlight, type Kill } from "./mock";
 import { useRoundAt, usePg, useShell, useTime } from "./state";
@@ -147,7 +148,6 @@ export function Check({ on }: { on: boolean }) {
   );
 }
 
-// A fake game view: gradient scene, crosshair, HUD and kill feed driven by the playhead.
 export function FakePreview({
   t,
   className = "",
@@ -163,6 +163,7 @@ export function FakePreview({
   const hue = (demo.map.length * 37) % 40;
   const style = { "--pg-hue": hue } as CSSProperties;
   const inRound = Math.max(0, t - round.start);
+
   return (
     <div className={`pg-prev ${className}`} style={style}>
       <div className="pg-prev-scene" />
@@ -209,13 +210,16 @@ export function Transport({ compact = false }: { compact?: boolean }) {
       dir === 1 ? ks.find((k) => k.t > t + 0.5) : [...ks].reverse().find((k) => k.t < t - 0.5);
     if (target) seek(target.t - 1.5);
   };
+
   const toggle = () => {
     if (!playing && sel) {
       const c = clipOf(sel);
       if (t >= c.b - 0.05) seek(c.a);
     }
+
     setPlaying(!playing);
   };
+
   return (
     <div className="pg-transport" data-compact={compact}>
       <IconButton name="prev" label="Previous kill" onClick={() => jump(-1)} />
@@ -234,7 +238,6 @@ export function Transport({ compact = false }: { compact?: boolean }) {
   );
 }
 
-// Starts a drag on a window level so the pointer can leave the handle. dx is in CSS pixels.
 export function startDrag(e: React.PointerEvent, onMove: (dx: number) => void) {
   e.preventDefault();
   e.stopPropagation();
@@ -244,11 +247,11 @@ export function startDrag(e: React.PointerEvent, onMove: (dx: number) => void) {
     window.removeEventListener("pointermove", move);
     window.removeEventListener("pointerup", up);
   };
+
   window.addEventListener("pointermove", move);
   window.addEventListener("pointerup", up);
 }
 
-// Trim view of one highlight: its clip range inside a bit of surrounding context.
 export function TrimBar({ h }: { h: Highlight }) {
   const { clipOf, setTrim, demo, isOn } = usePg();
   const { t, seek } = useTime();
@@ -269,6 +272,7 @@ export function TrimBar({ h }: { h: Highlight }) {
         : setTrim(h.id, base.a, base.b + dx * k),
     );
   };
+
   const scrub = (e: React.PointerEvent) => {
     const box = ref.current?.getBoundingClientRect();
     if (!box) return;
@@ -276,6 +280,7 @@ export function TrimBar({ h }: { h: Highlight }) {
     at(e.clientX);
     startDrag(e, (dx) => at(e.clientX + dx));
   };
+
   return (
     <div className="pg-trim">
       <div className="pg-trim-bar" ref={ref} onPointerDown={scrub}>
@@ -315,6 +320,7 @@ export function TrimBar({ h }: { h: Highlight }) {
 export function RenderBox({ compact = false }: { compact?: boolean }) {
   const { enabled, total, render, startRender } = usePg();
   const n = enabled.length;
+
   return (
     <div className="pg-render" data-compact={compact} data-status={render.status}>
       {render.status === "running" && (
@@ -326,9 +332,7 @@ export function RenderBox({ compact = false }: { compact?: boolean }) {
         <span className="pg-render-sum">
           {n} clip{n === 1 ? "" : "s"} &middot; {clock(total)}
         </span>
-        {render.status === "done" ? (
-          <span className="pg-render-done">Rendered (mock)</span>
-        ) : null}
+        {render.status === "done" ? <span className="pg-render-done">Rendered (mock)</span> : null}
         <button
           type="button"
           className="btn btn-primary"
@@ -345,6 +349,7 @@ export function RenderBox({ compact = false }: { compact?: boolean }) {
 export function DemoChip({ className = "" }: { className?: string }) {
   const { demo } = usePg();
   const { setPalette } = useShell();
+
   return (
     <button
       type="button"
@@ -361,6 +366,7 @@ export function DemoChip({ className = "" }: { className?: string }) {
 
 export function DemoStats() {
   const { demo, detail, highlights } = usePg();
+
   return (
     <dl className="stats pg-stats">
       <div>
@@ -396,7 +402,6 @@ export function PlayerSelect() {
   );
 }
 
-// The library as a searchable list, used by the palette and the Editor sidebar.
 export function LibraryList({
   query = "",
   onPick,
@@ -415,6 +420,7 @@ export function LibraryList({
     ref.current?.querySelector('[data-active="true"]')?.scrollIntoView({ block: "nearest" });
   }, [active]);
   if (rows.length === 0) return <p className="note pg-pad">No demo matches "{query}".</p>;
+
   return (
     <ul className={`pg-lib ${className}`} ref={ref}>
       {rows.map((d, i) => (
@@ -442,10 +448,10 @@ export function LibraryList({
 export function filterLibrary(query: string) {
   const q = query.trim().toLowerCase();
   if (!q) return LIBRARY;
+
   return LIBRARY.filter((d) => `${d.map} ${d.server} ${d.file}`.toLowerCase().includes(q));
 }
 
-// Ctrl+K command palette over the library.
 export function Palette() {
   const { palette, setPalette, setDemoId, demoId } = useShell();
   const [query, setQuery] = useState("");
@@ -454,7 +460,13 @@ export function Palette() {
   useEffect(() => {
     if (palette) {
       setQuery("");
-      setActive(Math.max(0, LIBRARY.findIndex((d) => d.id === demoId)));
+      setActive(
+        Math.max(
+          0,
+          LIBRARY.findIndex((d) => d.id === demoId),
+        ),
+      );
+
       input.current?.focus();
     }
   }, [palette, demoId]);
@@ -464,6 +476,7 @@ export function Palette() {
     setDemoId(id);
     setPalette(false);
   };
+
   return (
     <div className="pg-palette-wrap" onMouseDown={() => setPalette(false)}>
       <div
@@ -505,6 +518,7 @@ export function HighlightRow({ h, dense = false }: { h: Highlight; dense?: boole
   const { selId, select, isOn, toggle, clipOf } = usePg();
   const c = clipOf(h);
   const on = isOn(h.id);
+
   return (
     <li className="pg-hrow" data-sel={selId === h.id} data-on={on} data-dense={dense}>
       <button

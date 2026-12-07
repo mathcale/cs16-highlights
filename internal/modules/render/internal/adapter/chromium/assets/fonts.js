@@ -14,7 +14,6 @@ const OUTLINE = 32;
 const CLEAR = 255;
 const ALPHA_CUT = 110;
 
-// rowheight is the line height the engine uses; px is the Tahoma size drawn in it.
 const SIZES = [
   { rowHeight: 14, px: 11 },
   { rowHeight: 16, px: 12 },
@@ -33,6 +32,7 @@ export async function tahomaFonts(ttfUrl) {
     await face.load();
     document.fonts.add(face);
     const chars = codepageChars();
+
     return SIZES.map((s, n) => ({
       fsPath: `cstrike/font${n}_cp1251.fnt`,
       bytes: buildFnt(chars, s.rowHeight, s.px),
@@ -46,6 +46,7 @@ function codepageChars() {
   const dec = new TextDecoder(CODEPAGE);
   const out = [];
   for (let i = 0; i < 256; i++) out.push(i < 32 ? "" : dec.decode(new Uint8Array([i])));
+
   return out;
 }
 
@@ -63,9 +64,11 @@ function buildFnt(chars, rowHeight, px) {
       x = 0;
       y += rowHeight;
     }
+
     cells.push({ x, y, w });
     x += w;
   }
+
   const rows = Math.ceil((y + rowHeight) / rowHeight);
 
   const body = document.createElement("canvas");
@@ -79,9 +82,14 @@ function buildFnt(chars, rowHeight, px) {
   for (let i = 32; i < 256; i++) {
     if (chars[i] && chars[i] !== " ") ctx.fillText(chars[i], cells[i].x + 1, cells[i].y + baseline);
   }
+
   const alpha = ctx.getImageData(0, 0, BITMAP, BITMAP).data;
   const isBody = (px_, py) =>
-    px_ >= 0 && py >= 0 && px_ < BITMAP && py < BITMAP && alpha[(py * BITMAP + px_) * 4 + 3] >= ALPHA_CUT;
+    px_ >= 0 &&
+    py >= 0 &&
+    px_ < BITMAP &&
+    py < BITMAP &&
+    alpha[(py * BITMAP + px_) * 4 + 3] >= ALPHA_CUT;
 
   const out = new Uint8Array(HEADER_BYTES + BITMAP * BITMAP + 2 + PALETTE_BYTES + TAIL_BYTES);
   const view = new DataView(out.buffer);
@@ -89,23 +97,28 @@ function buildFnt(chars, rowHeight, px) {
   view.setInt32(4, BITMAP, true);
   view.setInt32(8, rows, true);
   view.setInt32(12, rowHeight, true);
+
   for (let i = 0; i < 256; i++) {
     view.setUint16(16 + i * 4, cells[i].y * BITMAP + cells[i].x, true);
     view.setUint16(16 + i * 4 + 2, cells[i].w, true);
   }
+
   for (let py = 0; py < BITMAP; py++) {
     for (let pxl = 0; pxl < BITMAP; pxl++) {
       let v = CLEAR;
       if (isBody(pxl, py)) v = BODY;
-      // A one pixel shadow down and right, as the game draws chat, instead of a full outline.
       else if (isBody(pxl - 1, py - 1)) {
         v = OUTLINE;
       }
+
       out[HEADER_BYTES + py * BITMAP + pxl] = v;
     }
   }
+
   const palAt = HEADER_BYTES + BITMAP * BITMAP;
   view.setInt16(palAt, PALETTE_BYTES, true);
+
   for (let i = 0; i < 256; i++) out.fill(i, palAt + 2 + i * 3, palAt + 5 + i * 3);
+
   return out;
 }

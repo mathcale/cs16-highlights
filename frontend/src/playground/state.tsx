@@ -8,6 +8,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+
 import {
   LIBRARY,
   buildDetail,
@@ -42,6 +43,7 @@ const ShellCtx = createContext<Shell | null>(null);
 export function useShell(): Shell {
   const v = useContext(ShellCtx);
   if (!v) throw new Error("no shell");
+
   return v;
 }
 
@@ -82,17 +84,20 @@ const TimeCtx = createContext<{ t: number; seek: (t: number) => void } | null>(n
 export function usePg(): Pg {
   const v = useContext(PgCtx);
   if (!v) throw new Error("no playground state");
+
   return v;
 }
 
 export function useTime() {
   const v = useContext(TimeCtx);
   if (!v) throw new Error("no time");
+
   return v;
 }
 
 function conceptFromHash(): ConceptId {
   const h = window.location.hash.replace("#", "");
+
   return CONCEPTS.find((c) => c.id === h)?.id ?? "editor";
 }
 
@@ -104,10 +109,12 @@ export function PgProvider({ children }: { children: ReactNode }) {
     setConceptState(c);
     window.history.replaceState(null, "", `#${c}`);
   }, []);
+
   const shell = useMemo(
     () => ({ demoId, setDemoId, concept, setConcept, palette, setPalette }),
     [demoId, concept, setConcept, palette],
   );
+
   return (
     <ShellCtx.Provider value={shell}>
       <DemoState key={demoId} demo={demoById(demoId)}>
@@ -124,9 +131,11 @@ function DemoState({ demo, children }: { demo: Demo; children: ReactNode }) {
     () => [...detail.highlights, ...extra].sort((a, b) => a.start - b.start),
     [detail, extra],
   );
+
   const [enabled, setEnabled] = useState<string[]>(() =>
     detail.highlights.filter((h) => h.score >= 80).map((h) => h.id),
   );
+
   const [trims, setTrims] = useState<Record<string, Trim>>({});
   const [selId, setSelId] = useState<string | null>(detail.highlights[0]?.id ?? null);
   const [t, setT] = useState(() => detail.highlights[0]?.start ?? 0);
@@ -137,6 +146,7 @@ function DemoState({ demo, children }: { demo: Demo; children: ReactNode }) {
     (h: Highlight): Trim => trims[h.id] ?? { a: h.start, b: h.end },
     [trims],
   );
+
   const sel = useMemo(() => highlights.find((h) => h.id === selId) ?? null, [highlights, selId]);
 
   const live = useRef({ t, sel, clipOf });
@@ -156,8 +166,10 @@ function DemoState({ demo, children }: { demo: Demo; children: ReactNode }) {
         next = stopAt;
         setPlaying(false);
       }
+
       setT(next);
     }, 40);
+
     return () => window.clearInterval(id);
   }, [playing, demo.duration]);
 
@@ -166,9 +178,11 @@ function DemoState({ demo, children }: { demo: Demo; children: ReactNode }) {
     const id = window.setInterval(() => {
       setRender((r) => {
         const pct = Math.min(100, r.pct + 1.5 + Math.random() * 3);
+
         return pct >= 100 ? { status: "done", pct: 100 } : { status: "running", pct };
       });
     }, 120);
+
     return () => window.clearInterval(id);
   }, [render.status]);
 
@@ -198,6 +212,7 @@ function DemoState({ demo, children }: { demo: Demo; children: ReactNode }) {
       const next = cur.slice();
       const [item] = next.splice(from, 1);
       next.splice(to, 0, item);
+
       return next;
     });
   }, []);
@@ -222,8 +237,10 @@ function DemoState({ demo, children }: { demo: Demo; children: ReactNode }) {
       if (exists) {
         setEnabled((cur) => (cur.includes(exists.id) ? cur : [...cur, exists.id]));
         setSelId(exists.id);
+
         return;
       }
+
       const clip = customClip(detail, rd);
       setExtra((cur) => [...cur, clip]);
       setEnabled((cur) => [...cur, clip.id]);
@@ -239,6 +256,7 @@ function DemoState({ demo, children }: { demo: Demo; children: ReactNode }) {
         const h = highlights.find((x) => x.id === id);
         if (!h) return sum;
         const c = clipOf(h);
+
         return sum + (c.b - c.a);
       }, 0),
     [enabled, highlights, clipOf],
@@ -286,6 +304,7 @@ function DemoState({ demo, children }: { demo: Demo; children: ReactNode }) {
       addClip,
     ],
   );
+
   const time = useMemo(() => ({ t, seek }), [t, seek]);
 
   return (
@@ -295,8 +314,8 @@ function DemoState({ demo, children }: { demo: Demo; children: ReactNode }) {
   );
 }
 
-// The round the playhead is in.
 export function useRoundAt(t: number) {
   const { detail } = usePg();
+
   return roundAt(detail.rounds, t);
 }

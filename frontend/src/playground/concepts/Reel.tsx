@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+
 import { clock, length, weaponName } from "../../format";
 import type { Highlight } from "../mock";
 import {
@@ -28,6 +29,7 @@ export function Reel() {
   const kinds = useMemo(() => [...new Set(highlights.map((h) => h.kind))], [highlights]);
   const shown = useMemo(() => {
     const list = highlights.filter((h) => kind === "all" || h.kind === kind);
+
     return list.sort((a, b) => (sort === "score" ? b.score - a.score : a.start - b.start));
   }, [highlights, sort, kind]);
 
@@ -35,7 +37,9 @@ export function Reel() {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape" && focus) setFocus(null);
     };
+
     window.addEventListener("keydown", onKey);
+
     return () => window.removeEventListener("keydown", onKey);
   }, [focus]);
 
@@ -43,18 +47,14 @@ export function Reel() {
     select(id);
     setFocus(id);
   };
+
   const h = focus ? highlights.find((x) => x.id === focus) : null;
 
   return (
     <div className="pg-reel">
       <div className="pg-reel-main">
         {h ? (
-          <Focused
-            h={h}
-            list={shown}
-            onBack={() => setFocus(null)}
-            onGo={(id) => open(id)}
-          />
+          <Focused h={h} list={shown} onBack={() => setFocus(null)} onGo={(id) => open(id)} />
         ) : (
           <>
             <div className="pg-reel-head">
@@ -62,10 +62,18 @@ export function Reel() {
               <DemoStats />
               <span className="pg-spacer" />
               <div className="pg-seg" role="group" aria-label="Sort">
-                <button type="button" aria-pressed={sort === "score"} onClick={() => setSort("score")}>
+                <button
+                  type="button"
+                  aria-pressed={sort === "score"}
+                  onClick={() => setSort("score")}
+                >
                   Best first
                 </button>
-                <button type="button" aria-pressed={sort === "time"} onClick={() => setSort("time")}>
+                <button
+                  type="button"
+                  aria-pressed={sort === "time"}
+                  onClick={() => setSort("time")}
+                >
                   In order
                 </button>
               </div>
@@ -97,6 +105,7 @@ function Card({ h, current, onOpen }: { h: Highlight; current: boolean; onOpen: 
   const { isOn, toggle, clipOf } = usePg();
   const on = isOn(h.id);
   const c = clipOf(h);
+
   return (
     <li className="pg-card" data-on={on} data-current={current}>
       <button type="button" className="pg-card-open" onClick={onOpen}>
@@ -150,6 +159,7 @@ function Focused({
   const i = list.findIndex((x) => x.id === h.id);
   const c = clipOf(h);
   const on = isOn(h.id);
+
   return (
     <div className="pg-focus-view">
       <div className="pg-reel-head">
@@ -162,14 +172,23 @@ function Focused({
           Round {h.round} &middot; {length(c.b - c.a)}
         </span>
         <span className="pg-spacer" />
-        <IconButton name="prev" label="Previous highlight" disabled={i <= 0} onClick={() => onGo(list[i - 1].id)} />
+        <IconButton
+          name="prev"
+          label="Previous highlight"
+          disabled={i <= 0}
+          onClick={() => onGo(list[i - 1].id)}
+        />
         <IconButton
           name="next"
           label="Next highlight"
           disabled={i < 0 || i >= list.length - 1}
           onClick={() => onGo(list[i + 1].id)}
         />
-        <button type="button" className={`btn ${on ? "" : "btn-primary"}`} onClick={() => toggle(h.id)}>
+        <button
+          type="button"
+          className={`btn ${on ? "" : "btn-primary"}`}
+          onClick={() => toggle(h.id)}
+        >
           {on ? "Remove from reel" : "Add to reel"}
         </button>
       </div>
@@ -221,6 +240,7 @@ function Tray({ onOpen, focus }: { onOpen: (id: string) => void; focus: string |
         <ol className="pg-tray-list">
           {items.map((h, i) => {
             const c = clipOf(h);
+
             return (
               <li
                 key={h.id}

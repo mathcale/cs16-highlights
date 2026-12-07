@@ -1,5 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { MatchResult } from "../../bindings/github.com/mathcale/cs16-highlights/cmd/cs16hl-app/models";
+
+import type {
+  KillDTO,
+  MatchResult,
+} from "../../bindings/github.com/mathcale/cs16-highlights/cmd/cs16hl-app/models";
 import { clock, clockFine, kindLabel, weaponName } from "../format";
 import {
   addManualClip,
@@ -19,26 +23,31 @@ const CHIP_BASE_PX = 20;
 const CHIP_CHAR_PX = 7.5;
 const CHIP_CHECK_PX = 14;
 
-// The narrowest a highlight chip may get, so its label stays readable on a long demo.
+function killTip(kill: KillDTO): string {
+  const weapon = weaponName(kill.weapon) + (kill.headshot ? ", headshot" : "");
+
+  return `${clockFine(kill.time)}  ${kill.victim || "unknown"}\n${weapon}`;
+}
+
 function chipMinPx(label: string, added: boolean): number {
   return Math.ceil(CHIP_BASE_PX + (added ? CHIP_CHECK_PX : 0) + label.length * CHIP_CHAR_PX);
 }
 
 type Placed<T> = T & { lane: number };
 
-// minSpan gives each item a minimum length in seconds when it is packed, so items that are
-// drawn wider than their time span still do not overlap.
 function packLanes<T extends { start: number; end: number }>(
   items: T[],
   minSpan: (item: T) => number = () => 0,
 ): Placed<T>[] {
   const ends: number[] = [];
+
   return [...items]
     .sort((a, b) => a.start - b.start)
     .map((item) => {
       let lane = ends.findIndex((end) => end <= item.start);
       if (lane < 0) lane = ends.length;
       ends[lane] = Math.max(item.end, item.start + minSpan(item));
+
       return { ...item, lane };
     });
 }
@@ -51,8 +60,10 @@ function useWidth(ref: React.RefObject<HTMLElement>) {
     const ro = new ResizeObserver(() => setWidth(el.clientWidth));
     ro.observe(el);
     setWidth(el.clientWidth);
+
     return () => ro.disconnect();
   }, [ref]);
+
   return width;
 }
 
@@ -76,6 +87,7 @@ export function Timeline({ match }: { match: MatchResult }) {
       ),
     [match.highlights, pxPerSecond],
   );
+
   const hlLanes = Math.max(1, ...highlights.map((h) => h.lane + 1));
   const clipLanes = useMemo(() => packLanes(clips.map((c) => ({ ...c }))), [clips]);
   const clipRows = Math.max(1, ...clipLanes.map((c) => c.lane + 1));
@@ -89,6 +101,7 @@ export function Timeline({ match }: { match: MatchResult }) {
   const timeAt = (clientX: number) => {
     const rect = innerRef.current?.getBoundingClientRect();
     if (!rect || rect.width === 0) return 0;
+
     return Math.min(duration, Math.max(0, ((clientX - rect.left) / rect.width) * duration));
   };
 
@@ -101,18 +114,20 @@ export function Timeline({ match }: { match: MatchResult }) {
         const t = Math.round(timeAt(ev.clientX) * 10) / 10;
         setClipRange(id, { [edge]: t }, duration);
       };
+
       const up = () => {
         target.removeEventListener("pointermove", move);
         target.removeEventListener("pointerup", up);
         target.removeEventListener("pointercancel", up);
       };
+
       target.addEventListener("pointermove", move);
       target.addEventListener("pointerup", up);
       target.addEventListener("pointercancel", up);
     };
 
-  const onEdgeKey = (id: string, edge: "start" | "end", current: number) =>
-    (e: React.KeyboardEvent) => {
+  const onEdgeKey =
+    (id: string, edge: "start" | "end", current: number) => (e: React.KeyboardEvent) => {
       const dir = e.key === "ArrowLeft" ? -1 : e.key === "ArrowRight" ? 1 : 0;
       if (dir === 0) return;
       e.preventDefault();
@@ -136,18 +151,31 @@ export function Timeline({ match }: { match: MatchResult }) {
         </p>
         <div className="tl-actions">
           <div className="zoom" role="group" aria-label="Zoom">
-            <button type="button" className="btn btn-icon" aria-label="Zoom out"
-              disabled={zoom <= 1} onClick={() => setZoom(zoom / 2)}>
-              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10" /></svg>
+            <button
+              type="button"
+              className="btn btn-icon"
+              aria-label="Zoom out"
+              disabled={zoom <= 1}
+              onClick={() => setZoom(zoom / 2)}
+            >
+              <svg viewBox="0 0 16 16" aria-hidden="true">
+                <path d="M3 8h10" />
+              </svg>
             </button>
             <span className="zoom-level">{zoom}x</span>
-            <button type="button" className="btn btn-icon" aria-label="Zoom in"
-              disabled={zoom >= 16} onClick={() => setZoom(zoom * 2)}>
-              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M8 3v10" /></svg>
+            <button
+              type="button"
+              className="btn btn-icon"
+              aria-label="Zoom in"
+              disabled={zoom >= 16}
+              onClick={() => setZoom(zoom * 2)}
+            >
+              <svg viewBox="0 0 16 16" aria-hidden="true">
+                <path d="M3 8h10M8 3v10" />
+              </svg>
             </button>
           </div>
-          <button type="button" className="btn btn-primary"
-            onClick={() => addManualClip(duration)}>
+          <button type="button" className="btn btn-primary" onClick={() => addManualClip(duration)}>
             Add clip here
           </button>
         </div>
@@ -180,9 +208,12 @@ export function Timeline({ match }: { match: MatchResult }) {
 
             <div className="lane" style={{ height: rowHeight(1) }}>
               {rounds.map((r) => (
-                <div key={r.number} className="round"
+                <div
+                  key={r.number}
+                  className="round"
                   style={{ left: pct(r.start), width: `calc(${pct(r.end - r.start)} - 2px)` }}
-                  data-tip={`Round ${r.number}${r.winner ? `, ${r.winner} win` : ""}`}>
+                  data-tip={`Round ${r.number}${r.winner ? `, ${r.winner} win` : ""}`}
+                >
                   <span className="round-n">{r.number}</span>
                   {r.winner && <span className="round-w">{r.winner}</span>}
                 </div>
@@ -194,8 +225,13 @@ export function Timeline({ match }: { match: MatchResult }) {
                 const on = selected.has(highlightClipId(h));
                 const label = kindLabel(h.kind);
                 const minPx = chipMinPx(label, on);
+
                 return (
-                  <button key={h.id} type="button" className="hl" aria-pressed={on}
+                  <button
+                    key={h.id}
+                    type="button"
+                    className="hl"
+                    aria-pressed={on}
                     aria-label={`${h.title}, ${clock(h.start)} to ${clock(h.end)}${
                       on ? ", added as a clip" : ""
                     }`}
@@ -212,7 +248,8 @@ export function Timeline({ match }: { match: MatchResult }) {
                     onClick={() => {
                       toggleHighlight(h);
                       requestSeek(h.start);
-                    }}>
+                    }}
+                  >
                     {on && (
                       <svg className="hl-check" viewBox="0 0 16 16" aria-hidden="true">
                         <path d="M3 8.5l3.2 3.2L13 5" />
@@ -226,17 +263,21 @@ export function Timeline({ match }: { match: MatchResult }) {
 
             <div className="lane" style={{ height: rowHeight(1) }}>
               {kills.map((k, i) => (
-                <span key={i} className="kill" data-hs={k.headshot}
+                <span
+                  key={i}
+                  className="kill"
+                  data-hs={k.headshot}
                   style={{ left: pct(k.time) }}
-                  data-tip={`${clockFine(k.time)}  ${k.victim || "unknown"}\n${weaponName(k.weapon)}${
-                    k.headshot ? ", headshot" : ""
-                  }`} />
+                  data-tip={killTip(k)}
+                />
               ))}
             </div>
 
             <div className="lane" style={{ height: rowHeight(clipRows) }}>
               {clipLanes.map((c) => (
-                <div key={c.id} className="clipbar"
+                <div
+                  key={c.id}
+                  className="clipbar"
                   data-tip={`${c.label} (${clock(c.start)} to ${clock(c.end)})`}
                   style={{
                     left: pct(c.start),
@@ -248,20 +289,33 @@ export function Timeline({ match }: { match: MatchResult }) {
                     if (!(e.target as HTMLElement).classList.contains("handle")) {
                       requestSeek(c.start);
                     }
-                  }}>
+                  }}
+                >
                   <span className="clipbar-label">{c.label}</span>
-                  <span className="handle handle-start" role="slider" tabIndex={0}
-                    aria-label={`${c.label} in point`} aria-valuemin={0}
-                    aria-valuemax={c.end} aria-valuenow={c.start}
+                  <span
+                    className="handle handle-start"
+                    role="slider"
+                    tabIndex={0}
+                    aria-label={`${c.label} in point`}
+                    aria-valuemin={0}
+                    aria-valuemax={c.end}
+                    aria-valuenow={c.start}
                     aria-valuetext={clock(c.start)}
                     onPointerDown={onDragEdge(c.id, "start")}
-                    onKeyDown={onEdgeKey(c.id, "start", c.start)} />
-                  <span className="handle handle-end" role="slider" tabIndex={0}
-                    aria-label={`${c.label} out point`} aria-valuemin={c.start}
-                    aria-valuemax={duration} aria-valuenow={c.end}
+                    onKeyDown={onEdgeKey(c.id, "start", c.start)}
+                  />
+                  <span
+                    className="handle handle-end"
+                    role="slider"
+                    tabIndex={0}
+                    aria-label={`${c.label} out point`}
+                    aria-valuemin={c.start}
+                    aria-valuemax={duration}
+                    aria-valuenow={c.end}
                     aria-valuetext={clock(c.end)}
                     onPointerDown={onDragEdge(c.id, "end")}
-                    onKeyDown={onEdgeKey(c.id, "end", c.end)} />
+                    onKeyDown={onEdgeKey(c.id, "end", c.end)}
+                  />
                 </div>
               ))}
             </div>
@@ -273,10 +327,22 @@ export function Timeline({ match }: { match: MatchResult }) {
 
       <div className="legend">
         <ul className="key" aria-label="Legend">
-          <li><i className="key-kill" />Kill</li>
-          <li><i className="key-kill key-hs" />Headshot</li>
-          <li><i className="key-chip" />Highlight</li>
-          <li><i className="key-chip key-on" />Added as clip</li>
+          <li>
+            <i className="key-kill" />
+            Kill
+          </li>
+          <li>
+            <i className="key-kill key-hs" />
+            Headshot
+          </li>
+          <li>
+            <i className="key-chip" />
+            Highlight
+          </li>
+          <li>
+            <i className="key-chip key-on" />
+            Added as clip
+          </li>
         </ul>
         <p>Click a highlight to add or remove it. Drag a clip edge to trim.</p>
       </div>

@@ -1,4 +1,5 @@
 import { Fragment } from "react";
+
 import { clock, clockFine, length } from "../format";
 import {
   TRANSITIONS,
@@ -112,9 +113,7 @@ export function ClipPanel({ duration }: { duration: number }) {
                         step={0.1}
                         aria-label="Transition duration"
                         value={c.transitionDuration}
-                        onChange={(e) =>
-                          setTransition(c.id, { duration: Number(e.target.value) })
-                        }
+                        onChange={(e) => setTransition(c.id, { duration: Number(e.target.value) })}
                       />
                       <span>{c.transitionDuration.toFixed(1)}s</span>
                     </label>

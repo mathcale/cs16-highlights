@@ -7,10 +7,6 @@ export interface AnalysisResult {
     "warnings": string[] | null;
 }
 
-/**
- * ClipDTO times are demo seconds. Source is a highlight id or "manual". Transition names the
- * join to the next clip; TransitionDuration is in seconds.
- */
 export interface ClipDTO {
     "id": string;
     "start": number;
@@ -25,9 +21,6 @@ export interface ClipList {
     "clips": ClipDTO[] | null;
 }
 
-/**
- * DemoSummary is the row the library list shows. ModTime is Unix seconds.
- */
 export interface DemoSummary {
     "path": string;
     "name": string;
@@ -53,9 +46,6 @@ export interface HighlightDTO {
     "weapons": string[] | null;
 }
 
-/**
- * KillDTO is one kill made by the chosen player.
- */
 export interface KillDTO {
     "time": number;
     "round": number;
@@ -83,33 +73,20 @@ export interface PlayerDTO {
     "team": string;
 }
 
-/**
- * RenderCancelled is pushed as render:cancelled, for a job cancelled while queued or running.
- */
 export interface RenderCancelled {
     "jobID": string;
 }
 
-/**
- * RenderDone is pushed as render:done.
- */
 export interface RenderDone {
     "jobID": string;
     "path": string;
 }
 
-/**
- * RenderError is pushed as render:error.
- */
 export interface RenderError {
     "jobID": string;
     "message": string;
 }
 
-/**
- * RenderProgress is pushed as render:progress. Stage is queued, capture or join. Percent is
- * 0 to 100 over the whole job; EtaSeconds is negative while it is not known yet.
- */
 export interface RenderProgress {
     "jobID": string;
     "stage": string;
@@ -121,29 +98,17 @@ export interface RenderProgress {
     "etaSeconds": number;
 }
 
-/**
- * RenderRequest asks for a video of Clips of Demo. Preset is 1080p60 or 720p60. Output is the
- * mp4 path; empty means the default path for Map. The transition of the last clip is ignored.
- */
 export interface RenderRequest {
     "demo": string;
     "map": string;
     "clips": ClipDTO[] | null;
     "preset": string;
     "output": string;
-
-    /**
-     * MusicPath is the background track, empty for none. Volumes are 0 to 1, zero meaning the
-     * default (0.35 for the music, 1 for the game).
-     */
     "musicPath": string;
     "musicVolume": number;
     "gameVolume": number;
 }
 
-/**
- * RenderSettings is what the Render panel remembers between sessions.
- */
 export interface RenderSettings {
     "musicPath": string;
     "musicVolume": number;

@@ -24,6 +24,7 @@ function fileName(path: string): string {
 function stateText(job: RenderJob): string {
   const p = job.progress;
   if (job.cancelling) return "Cancelling";
+
   switch (job.state) {
     case "queued":
       return "Waiting";
@@ -34,12 +35,13 @@ function stateText(job: RenderJob): string {
     case "failed":
       return "Failed";
   }
+
   if (!p) return "Starting";
   if (p.stage === "join") return "Joining the clips";
+
   return p.frames > 0 ? `Clip ${p.clip} of ${p.clips}` : `Clip ${p.clip} of ${p.clips}, starting`;
 }
 
-// Running and waiting renders first, in the order they run; finished ones after, newest first.
 function ordered(queue: RenderJob[]): RenderJob[] {
   return [...queue.filter(isActive), ...queue.filter((j) => !isActive(j)).reverse()];
 }
@@ -99,6 +101,7 @@ function MusicRow() {
 function QueueJob({ job }: { job: RenderJob }) {
   const p = job.progress;
   const percent = Math.max(0, Math.min(100, p?.percent ?? 0));
+
   return (
     <li className="queue-job" data-state={job.state}>
       <div className="queue-main">

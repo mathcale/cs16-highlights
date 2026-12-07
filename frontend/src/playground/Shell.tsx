@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+
 import { Dashboard } from "./concepts/Dashboard";
 import { Editor } from "./concepts/Editor";
 import { Focus } from "./concepts/Focus";
@@ -15,14 +16,18 @@ export function Shell() {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         setPalette(!palette);
+
         return;
       }
+
       const el = e.target as HTMLElement;
       if (el.closest("input, textarea, select") || e.ctrlKey || e.metaKey || e.altKey) return;
       const i = Number(e.key) - 1;
       if (i >= 0 && i < CONCEPTS.length) setConcept(CONCEPTS[i].id);
     };
+
     window.addEventListener("keydown", onKey);
+
     return () => window.removeEventListener("keydown", onKey);
   }, [palette, setConcept, setPalette]);
 

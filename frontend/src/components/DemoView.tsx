@@ -19,6 +19,7 @@ export function DemoView() {
       </main>
     );
   }
+
   if (analysis.status === "loading") {
     return (
       <main className="main main-empty" aria-busy="true">
@@ -27,6 +28,7 @@ export function DemoView() {
       </main>
     );
   }
+
   if (analysis.status === "error") {
     return (
       <main className="main main-empty">
@@ -45,6 +47,7 @@ export function DemoView() {
       </main>
     );
   }
+
   const players = match.players ?? [];
   const warnings = [...(analysis.result.warnings ?? []), ...(match.warnings ?? [])];
   const kills = (match.kills ?? []).length;

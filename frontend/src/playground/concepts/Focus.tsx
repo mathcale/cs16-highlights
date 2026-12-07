@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+
 import { clock, length } from "../../format";
 import type { Highlight } from "../mock";
 import {
@@ -27,8 +28,10 @@ export function Focus() {
     window.clearTimeout(timer.current);
     timer.current = window.setTimeout(() => setIdle(true), 2600);
   };
+
   useEffect(() => {
     wake();
+
     return () => window.clearTimeout(timer.current);
   }, []);
 
@@ -47,14 +50,22 @@ export function Focus() {
         const next = highlights[i + (e.key === "]" ? 1 : -1)];
         if (next) select(next.id);
       }
+
       wake();
     };
+
     window.addEventListener("keydown", onKey);
+
     return () => window.removeEventListener("keydown", onKey);
   });
 
   return (
-    <div className="pg-fx" data-idle={idle && playing && !sheet} onPointerMove={wake} onPointerDown={wake}>
+    <div
+      className="pg-fx"
+      data-idle={idle && playing && !sheet}
+      onPointerMove={wake}
+      onPointerDown={wake}
+    >
       <div className="pg-fx-video pg-fit">
         <FakePreview t={t} />
       </div>
@@ -80,7 +91,9 @@ export function Focus() {
         <div className="pg-fx-controls">
           <Transport />
           <span className="pg-spacer" />
-          <span className="pg-fx-keys">Space play &middot; arrows seek &middot; [ ] clip &middot; C clips</span>
+          <span className="pg-fx-keys">
+            Space play &middot; arrows seek &middot; [ ] clip &middot; C clips
+          </span>
         </div>
       </div>
       <aside className="pg-sheet" data-open={sheet} aria-hidden={!sheet} aria-label="Clips">
@@ -97,6 +110,7 @@ export function Focus() {
 
 function ChipStrip() {
   const { highlights, selId, select, isOn } = usePg();
+
   return (
     <div className="pg-strip" role="group" aria-label="Highlights">
       {highlights.map((h) => (
@@ -125,8 +139,10 @@ function MiniTimeline() {
   const at = (clientX: number) => {
     const box = ref.current?.getBoundingClientRect();
     if (!box) return 0;
+
     return Math.min(1, Math.max(0, (clientX - box.left) / box.width)) * demo.duration;
   };
+
   return (
     <div
       className="pg-mini"
@@ -149,6 +165,7 @@ function MiniTimeline() {
       </div>
       {highlights.map((h) => {
         const c = clipOf(h);
+
         return (
           <b
             key={h.id}
@@ -178,6 +195,7 @@ function Sheet() {
     .map((id) => highlights.find((h) => h.id === id))
     .filter((h): h is Highlight => !!h);
   const rest = highlights.filter((h) => !enabled.includes(h.id));
+
   return (
     <div className="pg-sheet-body">
       <h3 className="pg-h3">In the render</h3>
@@ -185,6 +203,7 @@ function Sheet() {
       <ol className="pg-sheet-list">
         {inReel.map((h, i) => {
           const c = clipOf(h);
+
           return (
             <li key={h.id} data-sel={h.id === selId}>
               <span className="pg-tray-n">{i + 1}</span>
@@ -195,7 +214,12 @@ function Sheet() {
                   R{h.round} &middot; {length(c.b - c.a)}
                 </span>
               </button>
-              <IconButton name="up" label="Move up" disabled={i === 0} onClick={() => move(i, i - 1)} />
+              <IconButton
+                name="up"
+                label="Move up"
+                disabled={i === 0}
+                onClick={() => move(i, i - 1)}
+              />
               <IconButton
                 name="down"
                 label="Move down"

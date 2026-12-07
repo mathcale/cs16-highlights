@@ -7,12 +7,12 @@ import {
   type PackageAssetUrls,
   type SharedBootFiles,
 } from "xash-cs-demo";
+
 import { debugLog } from "./log";
 import { collectResources } from "./resources";
 import { tahomaFonts } from "./fonts";
 import { PreviewError } from "./support";
 
-// Where the Go asset handler serves engine content (the gamefiles module, internal/modules/gamefiles).
 const GAME_BASE = "/files/cs/";
 const DEMO_URL = "/files/demo?path=";
 const XASH_BASE = "/xash/";
@@ -42,7 +42,10 @@ const ASSET_URLS: PackageAssetUrls = {
 const EXTRA_FILES = [
   { url: `${GAME_BASE}resource/valve_english.txt`, fsPath: "valve/resource/valve_english.txt" },
   { url: `${GAME_BASE}resource/gameui_english.txt`, fsPath: "valve/resource/gameui_english.txt" },
-  { url: `${GAME_BASE}resource/cstrike_english.txt`, fsPath: "cstrike/resource/cstrike_english.txt" },
+  {
+    url: `${GAME_BASE}resource/cstrike_english.txt`,
+    fsPath: "cstrike/resource/cstrike_english.txt",
+  },
   { url: `${GAME_BASE}titles.txt`, fsPath: "cstrike/titles.txt" },
 ];
 
@@ -82,15 +85,22 @@ export async function fetchBootFiles(opts: BootOptions): Promise<BootFiles> {
       "files",
     );
   }
+
   if (!isCurrent()) throw new PreviewError("cancelled", "engine");
 
   const resources = collectResources(demo.subarray(0, loadingBytes(demo)));
-  const planned = planViewerAssets(mapName, mapName, resources, readBspDependencies(bsp), GAME_BASE, GAME_BASE, {
-    useCorePack: false,
-  }).filter((a) => !a.fsPath.endsWith(".bsp"));
+  const planned = planViewerAssets(
+    mapName,
+    mapName,
+    resources,
+    readBspDependencies(bsp),
+    GAME_BASE,
+    GAME_BASE,
+    {
+      useCorePack: false,
+    },
+  ).filter((a) => !a.fsPath.endsWith(".bsp"));
 
-  // The pack holds the stock sprites, models and sounds the demo does not name. The plan
-  // above still lists everything the demo names, so custom server content is fetched too.
   onProgress("Loading game content");
   const core = await fetchCorePack(GAME_BASE);
   const shared = await fetchSharedBootFiles(
@@ -106,18 +116,26 @@ export async function fetchBootFiles(opts: BootOptions): Promise<BootFiles> {
     6,
     ASSET_URLS,
   );
+
   const got = new Set(shared.planned.map((a) => a.fsPath.replace(/^\/rodir/, "")));
   debugLog(
     `planned ${planned.length}, fetched ${got.size}, not found:`,
-    planned.filter((a) => !got.has(a.fsPath)).map((a) => a.fsPath).join(" "),
+    planned
+      .filter((a) => !got.has(a.fsPath))
+      .map((a) => a.fsPath)
+      .join(" "),
   );
+
   if (!shared.gfxWad) {
     throw new PreviewError("gfx.wad was not found in the Half-Life install.", "files");
   }
+
   if (!shared.deltaLst) {
     throw new PreviewError("The preview engine files are missing from the app.", "engine");
   }
+
   const extra = await fetchExtraFiles();
+
   return { demo, mapName, bsp, shared, extra };
 }
 
@@ -125,7 +143,9 @@ async function fetchExtraFiles(): Promise<ExtraFile[]> {
   const found = await Promise.all(
     EXTRA_FILES.map(async (f) => ({ fsPath: f.fsPath, bytes: await fetchBytes(f.url) })),
   );
+
   const files = found.filter((f): f is ExtraFile => f.bytes !== null);
+
   return [...files, ...(await tahomaFonts(ASSET_URLS.tahoma!))];
 }
 
@@ -133,17 +153,18 @@ async function fetchBytes(url: string): Promise<Uint8Array | null> {
   const res = await fetch(url);
   if (res.status === 404) return null;
   if (!res.ok) throw new PreviewError(`Request failed (${res.status}) for ${url}`, "files");
+
   return new Uint8Array(await res.arrayBuffer());
 }
 
 async function fetchDemo(path: string, onProgress: Progress): Promise<Uint8Array> {
   const res = await fetch(DEMO_URL + encodeURIComponent(path));
   if (res.status === 404) throw new PreviewError("The demo file was not found.", "files");
-  if (!res.ok || !res.body) throw new PreviewError(`The demo could not be read (${res.status}).`, "files");
+  if (!res.ok || !res.body)
+    throw new PreviewError(`The demo could not be read (${res.status}).`, "files");
 
   const total = Number(res.headers.get("Content-Length")) || 0;
   const reader = res.body.getReader();
-  // With a known size the demo is read straight into one buffer, so a 470 MiB demo is held once.
   let buffer = total > 0 ? new Uint8Array(total) : null;
   const chunks: Uint8Array[] = [];
   let received = 0;
@@ -157,8 +178,10 @@ async function fetchDemo(path: string, onProgress: Progress): Promise<Uint8Array
         chunks.push(buffer.subarray(0, received));
         buffer = null;
       }
+
       chunks.push(value);
     }
+
     received += value.length;
     const now = performance.now();
     if (now - lastReport > 250) {
@@ -166,6 +189,7 @@ async function fetchDemo(path: string, onProgress: Progress): Promise<Uint8Array
       onProgress(`Reading the demo ${mib(received)}${total ? ` of ${mib(total)}` : ""}`);
     }
   }
+
   if (buffer) return received === buffer.length ? buffer : buffer.subarray(0, received);
   const out = new Uint8Array(received);
   let at = 0;
@@ -173,6 +197,7 @@ async function fetchDemo(path: string, onProgress: Progress): Promise<Uint8Array
     out.set(c, at);
     at += c.length;
   }
+
   return out;
 }
 
@@ -184,6 +209,7 @@ function readMapName(demo: Uint8Array): string {
   if (magic !== "HLDEMO") return "";
   const raw = demo.subarray(MAP_NAME_OFFSET, MAP_NAME_OFFSET + MAP_NAME_BYTES);
   const end = raw.indexOf(0);
+
   return String.fromCharCode(...(end < 0 ? raw : raw.subarray(0, end)));
 }
 
@@ -198,5 +224,6 @@ function loadingBytes(demo: Uint8Array): number {
   const offset = view.getInt32(dirAt + 4 + 84, true);
   const length = view.getInt32(dirAt + 4 + 88, true);
   if (offset < HEADER_BYTES || length <= 0 || offset + length > demo.length) return fallback;
+
   return offset + length;
 }

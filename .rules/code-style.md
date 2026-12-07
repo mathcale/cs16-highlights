@@ -76,7 +76,10 @@ Create only the folders a module needs.
 
 ## Go conventions
 
-- Go 1.27, `gofmt`, `golangci-lint` clean, lines within 100 columns, tabs.
+- Go 1.27, `make fmt` and `make lint` clean. Lines stay within 100 columns with a tab counted as
+  4, tests included. Blank lines separate blocks and returns (`wsl_v5`, `nlreturn`). Imports are
+  grouped as standard library, third party, this project.
+- TypeScript follows `.prettierrc` (100 columns), with package imports before project ones.
 - **Errors**: return errors, never panic on input. Wrap with `fmt.Errorf("op: %w", err)` in the
   library; library sentinels are exported `Err...` values so callers use `errors.Is`. Modules
   map infrastructure errors with `apperror.New(err, kind, msg)` and keep domain sentinels in

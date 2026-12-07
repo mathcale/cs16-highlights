@@ -9,6 +9,7 @@ import {
   releaseCorePack,
   writeFs,
 } from "xash-cs-demo";
+
 import { ENGINE_BASE_URL, fetchBootFiles, type BootFiles } from "./boot";
 import { debugLog } from "./log";
 import { PreviewError, checkSupport } from "./support";
@@ -41,8 +42,6 @@ const PLAY_TIMEOUT_MS = 90_000;
 const RETRY_PLAY_MS = 4_000;
 const POLL_MS = 50;
 const REDRAW_MS = 80;
-// Demo seconds per seek step: about 150 ms of engine work with the HUD off, so the window
-// still repaints between steps.
 const SEEK_STEP = 120;
 const SEEK_POLL_MS = 16;
 const SEEK_STEP_TIMEOUT_MS = 10_000;
@@ -78,11 +77,10 @@ class PreviewEngine {
   state(): PlayState | null {
     const s = this.xash?.demoState();
     if (!s) return null;
+
     return { time: s.time, length: s.length, paused: s.paused, ended: s.ended, playing: s.playing };
   }
 
-  // Loads a demo into the engine. The first call boots the engine; later calls swap the demo
-  // and map inside the running engine. A newer load() makes an older one stop and throw.
   async load(opts: LoadOptions): Promise<void> {
     const support = checkSupport();
     if (!support.ok) throw new PreviewError(support.reason, "unsupported");
@@ -113,11 +111,13 @@ class PreviewEngine {
       print: (t) => this.engineLine(t),
       printErr: (t) => this.engineLine(`ERR ${t}`),
     });
+
     try {
       await xash.init();
     } catch (err) {
       throw new PreviewError(`The engine failed to start: ${errText(err)}`, "engine");
     }
+
     const fs = xash.em!.FS as EngineFs;
     await installSharedFiles(fs, files.shared, files.bsp, [files.mapName]);
     releaseCorePack(files.shared);
@@ -135,6 +135,7 @@ class PreviewEngine {
     const fs = xash.em!.FS as EngineFs;
     const known = new Set<string>();
     writeFs(fs, `${GAME_ROOT}/cstrike/maps/${files.mapName}.bsp`, files.bsp, known);
+
     for (const asset of files.shared.planned) writeFs(fs, asset.fsPath, asset.bytes, known);
     releaseCorePack(files.shared);
     mirrorWads(fs);
@@ -149,8 +150,10 @@ class PreviewEngine {
       const s = this.xash?.demoState();
       if (s?.playing && s.length > 0) {
         this.xash!.Cmd_ExecuteString(`demo_pause 1; volume ${this.volume.toFixed(2)}`);
+
         return;
       }
+
       // +playdemo on the command line runs before the client is ready and is dropped, so the
       // command is sent once the main menu is up, and again if the demo has not started.
       const now = performance.now();
@@ -158,6 +161,7 @@ class PreviewEngine {
         lastKick = now;
         this.xash?.Cmd_ExecuteString(PLAY_COMMAND);
       }
+
       if (this.xash?.exited) throw new PreviewError("The engine stopped.", "engine");
       if (performance.now() - started > PLAY_TIMEOUT_MS) {
         throw new PreviewError(
@@ -165,8 +169,10 @@ class PreviewEngine {
           "engine",
         );
       }
+
       await sleep(100);
     }
+
     throw new PreviewError("cancelled", "engine");
   }
 
@@ -176,6 +182,7 @@ class PreviewEngine {
     if (s.ended || (s.length > 0 && s.time >= s.length - 0.05)) {
       this.xash?.Cmd_ExecuteString("demo_seek 0");
     }
+
     this.xash?.Cmd_ExecuteString("demo_pause 0");
   }
 
@@ -195,11 +202,10 @@ class PreviewEngine {
     if (!s) return null;
     this.seekSession = { paused: s.paused, length: s.length };
     this.xash?.Cmd_ExecuteString("volume 0; hud_draw 0; sys_timescale 0.01; demo_pause 0");
+
     return this.seekSession;
   }
 
-  // Moves one step towards target and resolves once the engine is there. Going backward
-  // restarts the demo, which is cheap; the replay to the target is then done forward in steps.
   async seekStep(target: number): Promise<{ at: number; done: boolean }> {
     const s = this.state();
     const session = this.seekSession;
@@ -210,8 +216,10 @@ class PreviewEngine {
       await this.runSeek(0);
       from = 0;
     }
+
     const to = goal - from > SEEK_STEP ? from + SEEK_STEP : goal;
     await this.runSeek(to);
+
     return { at: to, done: to === goal };
   }
 
@@ -222,12 +230,12 @@ class PreviewEngine {
     this.seekSession = null;
     if (!session) return;
     this.xash?.Cmd_ExecuteString("hud_draw 1");
+
     try {
       if (session.paused) await sleep(REDRAW_MS);
     } finally {
-      this.xash?.Cmd_ExecuteString(
-        `${session.paused ? "demo_pause 1; " : ""}sys_timescale 1; volume ${this.volume.toFixed(2)}`,
-      );
+      const pause = session.paused ? "demo_pause 1; " : "";
+      this.xash?.Cmd_ExecuteString(`${pause}sys_timescale 1; volume ${this.volume.toFixed(2)}`);
     }
   }
 
@@ -240,6 +248,7 @@ class PreviewEngine {
     this.xash?.Cmd_ExecuteString(`demo_seek ${to.toFixed(3)}`);
     const started = performance.now();
     await sleep(0);
+
     while (performance.now() - started < SEEK_STEP_TIMEOUT_MS) {
       const s = this.xash?.demoState();
       if (!s || this.xash?.exited) return;
@@ -248,11 +257,14 @@ class PreviewEngine {
     }
   }
 
-  // Sizes the render buffer to the panel. The canvas itself is scaled with CSS.
   resize(cssWidth: number, cssHeight: number) {
     if (!this.xash || cssWidth < 2 || cssHeight < 2) return;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const { width, height } = engineBufferSize(Math.round(cssWidth * dpr), Math.round(cssHeight * dpr));
+    const { width, height } = engineBufferSize(
+      Math.round(cssWidth * dpr),
+      Math.round(cssHeight * dpr),
+    );
+
     this.xash.resize(width, height);
   }
 
@@ -287,13 +299,15 @@ function mirrorWads(fs: EngineFs) {
   } catch {
     return;
   }
+
   for (const name of names) {
     if (name.startsWith(".")) continue;
     fs.writeFile(`${GAME_ROOT}/cstrike/${name}`, fs.readFile(`${dir}/${name}`));
   }
 }
 
-const clampTime = (t: number, length: number) => Math.min(Math.max(0, t), Math.max(0, length - 0.05));
+const clampTime = (t: number, length: number) =>
+  Math.min(Math.max(0, t), Math.max(0, length - 0.05));
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 

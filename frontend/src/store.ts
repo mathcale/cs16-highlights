@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { Events } from "@wailsio/runtime";
+
 import {
   AnalysisService,
   ClipService,
@@ -52,7 +53,6 @@ export type SaveStatus = "idle" | "saving" | "saved" | "error";
 
 export type JobState = "queued" | "rendering" | "done" | "failed" | "cancelled";
 
-// One render of the queue. Demo is the file name, Output the mp4 path.
 export type RenderJob = {
   id: string;
   demo: string;
@@ -65,8 +65,6 @@ export type RenderJob = {
   cancelling: boolean;
 };
 
-// Starting is the time between pressing Render and the job being queued (the save dialog).
-// Notice is the last thing that went wrong outside a job (the dialog, a bad request).
 export type RenderUi = { starting: boolean; notice: string };
 
 export type Music = { path: string; volume: number };
@@ -96,12 +94,12 @@ type State = {
   music: Music;
 };
 
-// The preview volume, 0 to 1. The engine plays loud at its own default, so it starts at half.
 const VOLUME_KEY = "cs16hl.previewVolume";
 const DEFAULT_VOLUME = 0.5;
 
 function loadVolume(): number {
   const v = Number(localStorage.getItem(VOLUME_KEY));
+
   return localStorage.getItem(VOLUME_KEY) !== null && v >= 0 && v <= 1 ? v : DEFAULT_VOLUME;
 }
 
@@ -139,6 +137,7 @@ function set(patch: Partial<State>) {
 
 function subscribe(listener: () => void) {
   listeners.add(listener);
+
   return () => listeners.delete(listener);
 }
 
@@ -154,8 +153,6 @@ function message(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
 }
 
-// Library
-
 export async function init() {
   installRenderEvents();
   void loadMusic();
@@ -166,6 +163,7 @@ export async function init() {
 
 export async function scan(dir: string = state.dir) {
   set({ dir, scanning: true, scanError: "" });
+
   try {
     const demos = (await LibraryService.Scan(dir)) ?? [];
     set({ demos, scanning: false });
@@ -174,8 +172,6 @@ export async function scan(dir: string = state.dir) {
   }
 }
 
-// chooseFolder asks for a demo folder with the native dialog and rescans it. Cancelling does
-// nothing. The folder is remembered by the backend for the next start.
 export async function chooseFolder() {
   try {
     const dir = await LibraryService.ChooseFolder(state.dir);
@@ -185,7 +181,6 @@ export async function chooseFolder() {
   }
 }
 
-// chooseDemo asks for one .dem file, even outside the current folder, and opens it.
 export async function chooseDemo() {
   try {
     const path = await LibraryService.ChooseDemo(state.dir);
@@ -206,15 +201,11 @@ export function setVolume(volume: number) {
   localStorage.setItem(VOLUME_KEY, String(v));
   set({ volume: v });
 }
-// The cursor is UI state: it moves the moment the user clicks, long before the engine has
-// finished seeking. The preview only reports its own time through setCursor while playing.
-// requestSeek also asks the preview to jump there.
+
 export const setCursor = (cursor: number) => set({ cursor });
 export const requestSeek = (time: number) =>
   set({ cursor: time, seek: { time, n: state.seek.n + 1 } });
 export const setZoom = (zoom: number) => set({ zoom: Math.min(16, Math.max(1, zoom)) });
-
-// Demo analysis
 
 export async function openDemo(path: string) {
   await flushSave();
@@ -230,6 +221,7 @@ export async function openDemo(path: string) {
     seek: { time: 0, n: state.seek.n + 1 },
     zoom: 1,
   });
+
   const [analysis, clips] = await Promise.allSettled([
     AnalysisService.Analyze(path, ""),
     ClipService.Load(path, 0),
@@ -248,6 +240,7 @@ export async function setPlayer(slot: string) {
   const path = state.selectedPath;
   if (!path) return;
   set({ player: slot });
+
   try {
     const result = await AnalysisService.Analyze(path, slot);
     if (state.selectedPath === path && state.player === slot) {
@@ -258,7 +251,6 @@ export async function setPlayer(slot: string) {
   }
 }
 
-// Clip times are relative to a match, so every match of a demo keeps its own clip list.
 export async function setMatch(matchIndex: number) {
   const path = state.selectedPath;
   if (!path || matchIndex === state.matchIndex) return;
@@ -271,6 +263,7 @@ export async function setMatch(matchIndex: number) {
     seek: { time: 0, n: state.seek.n + 1 },
     zoom: 1,
   });
+
   try {
     const list = await ClipService.Load(path, matchIndex);
     if (state.selectedPath === path && state.matchIndex === matchIndex) {
@@ -282,8 +275,6 @@ export async function setMatch(matchIndex: number) {
     }
   }
 }
-
-// Clip list
 
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
 let pending: { path: string; match: number; clips: Clip[] } | null = null;
@@ -301,9 +292,11 @@ async function flushSave() {
   const job = pending;
   pending = null;
   if (!job) return;
+
   try {
     await ClipService.Save(job.path, job.match, { clips: job.clips });
-    if (state.selectedPath === job.path && state.matchIndex === job.match && !pending) set({ saveStatus: "saved" });
+    if (state.selectedPath === job.path && state.matchIndex === job.match && !pending)
+      set({ saveStatus: "saved" });
   } catch {
     if (state.selectedPath === job.path && state.matchIndex === job.match) {
       set({ saveStatus: "error" });
@@ -329,6 +322,7 @@ const lastClick = new Map<string, number>();
 export function isDuplicateClick(action: string, at: number): boolean {
   const prev = lastClick.get(action);
   lastClick.set(action, at);
+
   return prev !== undefined && Math.abs(at - prev) < DUPLICATE_CLICK_MS;
 }
 
@@ -337,8 +331,10 @@ export function toggleHighlight(h: Highlight, at: number = performance.now()) {
   const id = highlightClipId(h);
   if (state.clips.some((c) => c.id === id)) {
     changeClips(state.clips.filter((c) => c.id !== id));
+
     return;
   }
+
   const clip = newClip({ id, start: h.start, end: h.end, label: h.title, source: h.id });
   changeClips([...state.clips, clip]);
 }
@@ -348,7 +344,10 @@ export function addManualClip(duration: number, at: number = performance.now()) 
   const start = Math.max(0, Math.min(state.cursor, duration - MANUAL_CLIP_SECONDS));
   const end = Math.min(duration, start + MANUAL_CLIP_SECONDS);
   const id = `manual-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
-  changeClips([...state.clips, newClip({ id, start, end, label: "Manual clip", source: "manual" })]);
+  changeClips([
+    ...state.clips,
+    newClip({ id, start, end, label: "Manual clip", source: "manual" }),
+  ]);
 }
 
 export function removeClip(id: string) {
@@ -370,6 +369,7 @@ export function setClipRange(id: string, patch: { start?: number; end?: number }
       if (c.id !== id) return c;
       const start = Math.min(Math.max(0, patch.start ?? c.start), c.end - MIN_CLIP_SECONDS);
       const end = Math.max(Math.min(max, patch.end ?? c.end), c.start + MIN_CLIP_SECONDS);
+
       return {
         ...c,
         start: patch.start !== undefined ? start : c.start,
@@ -393,35 +393,29 @@ export function setTransition(id: string, patch: { name?: string; duration?: num
   );
 }
 
-// The length of the video: the clips minus the overlap of every transition that is not none.
 export function totalSeconds(clips: Clip[]): number {
   return clips.reduce((sum, c, i) => {
-    const overlap =
-      i < clips.length - 1 && c.transition !== "none" ? c.transitionDuration : 0;
+    const overlap = i < clips.length - 1 && c.transition !== "none" ? c.transitionDuration : 0;
+
     return sum + (c.end - c.start) - overlap;
   }, 0);
 }
-
-// Render
 
 export function currentMap(): string {
   const a = state.analysis;
   if (a.status !== "ready") return "";
   const matches = a.result.matches ?? [];
+
   return matches[Math.min(state.matchIndex, matches.length - 1)]?.map ?? "";
 }
 
 export const isActive = (j: RenderJob) => j.state === "queued" || j.state === "rendering";
 
-// Music
-
 async function loadMusic() {
   try {
     const saved = await RenderService.LoadSettings();
     set({ music: { path: saved.musicPath, volume: saved.musicVolume || DEFAULT_MUSIC_VOLUME } });
-  } catch {
-    // The defaults stand: remembering the music is a convenience.
-  }
+  } catch {}
 }
 
 let musicSaveTimer: number | undefined;
@@ -455,26 +449,24 @@ export function setMusicVolume(volume: number) {
   saveMusic();
 }
 
-// Queue
-
 function setRender(patch: Partial<RenderUi>) {
   set({ render: { ...state.render, ...patch } });
 }
 
-// Queues a render of the clip list. Without an output path the native save dialog asks for one;
-// an explicit path skips it (used to drive the app without a person at the dialog). Several
-// renders can wait at once, of any demo: the backend runs them one at a time.
 export async function startRender(output?: string) {
   const { selectedPath, clips, preset, music } = state;
   if (!selectedPath || clips.length === 0 || state.render.starting) return;
   setRender({ starting: true, notice: "" });
+
   try {
     const map = currentMap();
     const path = output ?? (await RenderService.ChooseOutput(map));
     if (!path) {
       setRender({ starting: false });
+
       return;
     }
+
     const id = await RenderService.Start({
       demo: selectedPath,
       map,
@@ -485,6 +477,7 @@ export async function startRender(output?: string) {
       musicVolume: music.volume,
       gameVolume: 0,
     });
+
     addJob({
       id,
       demo: selectedPath.split("/").pop() ?? selectedPath,
@@ -496,6 +489,7 @@ export async function startRender(output?: string) {
       message: "",
       cancelling: false,
     });
+
     setRender({ starting: false });
   } catch (err) {
     setRender({ starting: false, notice: message(err) });
@@ -510,9 +504,9 @@ const early = new Map<string, Partial<RenderJob>>();
 const isTerminal = (j: Pick<RenderJob, "state">) =>
   j.state === "done" || j.state === "failed" || j.state === "cancelled";
 
-// A job never leaves a terminal state, and a late queued event never undoes rendering.
 function applicable(current: Pick<RenderJob, "state">, patch: Partial<RenderJob>): boolean {
   if (isTerminal(current)) return false;
+
   return !(current.state === "rendering" && patch.state === "queued");
 }
 
@@ -530,9 +524,12 @@ function patchJob(id: string, patch: Partial<RenderJob>) {
     if (prev && !applicable(prev as Pick<RenderJob, "state">, patch)) return;
     early.delete(id);
     early.set(id, { ...prev, ...patch });
+
     while (early.size > maxEarly) early.delete(early.keys().next().value as string);
+
     return;
   }
+
   if (!applicable(job, patch)) return;
   set({ queue: state.queue.map((j) => (j.id === id ? { ...j, ...patch } : j)) });
 }
@@ -568,14 +565,17 @@ function installRenderEvents() {
       progress: p,
     });
   });
+
   Events.On("render:done", (e) => {
     const d = e.data as { jobID: string; path: string };
     patchJob(d.jobID, { state: "done", output: d.path, cancelling: false });
   });
+
   Events.On("render:error", (e) => {
     const d = e.data as { jobID: string; message: string };
     patchJob(d.jobID, { state: "failed", message: d.message, cancelling: false });
   });
+
   Events.On("render:cancelled", (e) => {
     const d = e.data as { jobID: string };
     patchJob(d.jobID, { state: "cancelled", cancelling: false });

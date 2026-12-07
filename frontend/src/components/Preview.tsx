@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+
 import { clock, clockFine } from "../format";
 import { previewEngine, type PlayState } from "../preview/engine";
 import { debugLog } from "../preview/log";
@@ -35,12 +36,12 @@ export function Preview({ duration }: { duration: number }) {
 
   useEffect(() => previewEngine.setVolume(volume), [volume]);
 
-  // The engine owns its canvas; this panel only hosts it while mounted.
   useEffect(() => {
     const host = hostRef.current;
     if (!host) return;
     const canvas = previewEngine.canvas;
     host.prepend(canvas);
+
     return () => {
       previewEngine.pause();
       canvas.remove();
@@ -55,11 +56,14 @@ export function Preview({ duration }: { duration: number }) {
       const r = host.getBoundingClientRect();
       previewEngine.resize(r.width, r.height);
     };
+
     const ro = new ResizeObserver(() => {
       clearTimeout(timer);
       timer = setTimeout(apply, RESIZE_DEBOUNCE_MS);
     });
+
     ro.observe(host);
+
     return () => {
       clearTimeout(timer);
       ro.disconnect();
@@ -70,8 +74,10 @@ export function Preview({ duration }: { duration: number }) {
     if (!path) return;
     if (previewEngine.path === path && previewEngine.state()?.playing) {
       setPhase({ name: "ready" });
+
       return;
     }
+
     let alive = true;
     setPhase({ name: "loading", message: "Starting" });
     setPlay(null);
@@ -116,6 +122,7 @@ export function Preview({ duration }: { duration: number }) {
       setPlay(s);
       if (!dragging.current && !s.paused && !seekPending()) setCursor(s.time);
     }, POLL_MS);
+
     return () => clearInterval(id);
   }, [phase.name]);
 
@@ -155,12 +162,7 @@ export function Preview({ duration }: { duration: number }) {
   };
 
   return (
-    <section
-      className="preview-wrap"
-      aria-label="Preview"
-      tabIndex={0}
-      onKeyDown={onKeyDown}
-    >
+    <section className="preview-wrap" aria-label="Preview" tabIndex={0} onKeyDown={onKeyDown}>
       <div
         className="preview"
         ref={hostRef}
@@ -188,7 +190,9 @@ export function Preview({ duration }: { duration: number }) {
             <button
               type="button"
               className="btn"
-              onClick={() => (phase.kind === "engine" ? location.reload() : setAttempt((a) => a + 1))}
+              onClick={() =>
+                phase.kind === "engine" ? location.reload() : setAttempt((a) => a + 1)
+              }
             >
               {phase.kind === "engine" ? "Reload app" : "Try again"}
             </button>
@@ -224,7 +228,11 @@ export function Preview({ duration }: { duration: number }) {
           step={0.1}
           value={Math.min(shown, length)}
           aria-valuetext={clock(shown)}
-          style={{ "--fill": `${Math.min(100, (shown / Math.max(length, 0.1)) * 100)}%` } as React.CSSProperties}
+          style={
+            {
+              "--fill": `${Math.min(100, (shown / Math.max(length, 0.1)) * 100)}%`,
+            } as React.CSSProperties
+          }
           onPointerDown={() => (dragging.current = true)}
           onPointerUp={(e) => commit(Number(e.currentTarget.value))}
           onKeyDown={(e) => {

@@ -1,6 +1,3 @@
-// Mock data for the layout playground. Everything is deterministic (seeded) so screenshots and
-// reloads show the same demo. Nothing here talks to the backend.
-
 export interface HlSpec {
   kind: string;
   round: number;
@@ -69,16 +66,19 @@ export const PLAYER = "mthx";
 function hash(s: string): number {
   let h = 2166136261;
   for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
+
   return h >>> 0;
 }
 
 function rng(seed: number): () => number {
   let a = seed >>> 0;
+
   return () => {
     a = (a + 0x6d2b79f5) >>> 0;
     let t = a;
     t = Math.imul(t ^ (t >>> 15), t | 1);
     t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
@@ -123,7 +123,19 @@ const VICTIMS = [
   "wiggum",
   "eXtreme",
 ];
-const WEAPONS = ["ak47", "m4a1", "awp", "deagle", "usp", "glock18", "famas", "galil", "scout", "p90", "mp5navy"];
+const WEAPONS = [
+  "ak47",
+  "m4a1",
+  "awp",
+  "deagle",
+  "usp",
+  "glock18",
+  "famas",
+  "galil",
+  "scout",
+  "p90",
+  "mp5navy",
+];
 
 const HERO_HLS: HlSpec[] = [
   { kind: "ace", round: 87, score: 98, kills: 5, weapon: "ak47" },
@@ -157,13 +169,15 @@ function buildLibrary(): Demo[] {
     const rounds = hero ? 400 : 22 + Math.floor(r() * 40);
     const duration = hero ? 7200 : Math.round(rounds * (70 + r() * 40));
     const d = new Date(date * 1000);
-    const stamp = `${d.getUTCFullYear()}${String(d.getUTCMonth() + 1).padStart(2, "0")}${String(d.getUTCDate()).padStart(2, "0")}`;
+    const stamp = d.toISOString().slice(0, 10).replaceAll("-", "");
+
     let hls: HlSpec[];
     if (hero) hls = HERO_HLS;
     else {
       const count = 2 + Math.floor(r() * 5);
       const used = new Set<number>();
       hls = [];
+
       for (let k = 0; k < count; k++) {
         const pick = RANDOM_KINDS[Math.floor(r() * RANDOM_KINDS.length)];
         let round = 1 + Math.floor(r() * rounds);
@@ -178,11 +192,15 @@ function buildLibrary(): Demo[] {
           weapon: pick.kind === "knife_kill" ? "knife" : WEAPONS[Math.floor(r() * 5)],
         });
       }
+
       hls.sort((a, b) => a.round - b.round);
     }
+
     const hlKills = hls.reduce((n, h) => n + h.kills, 0);
     const room = Math.floor((rounds - hls.length) * 0.5);
-    const kills = hero ? 25 : Math.min(hlKills + room, Math.max(hlKills + 2, 12 + Math.floor(r() * 26)));
+    const kills = hero
+      ? 25
+      : Math.min(hlKills + room, Math.max(hlKills + 2, 12 + Math.floor(r() * 26)));
     const count = (k: string) => hls.filter((h) => h.kind === k).length;
     const k5 = count("ace");
     const k4 = count("quad_kill");
@@ -203,6 +221,7 @@ function buildLibrary(): Demo[] {
       hls,
     });
   }
+
   return out;
 }
 
@@ -236,6 +255,7 @@ export function buildDetail(demo: Demo): Detail {
       side: Math.floor((n - 1) / 15) % 2 === 0 ? "T" : "CT",
       kills: [],
     });
+
     cursor += len;
   }
 
@@ -260,6 +280,7 @@ export function buildDetail(demo: Demo): Detail {
       const weapon = spec.weapon ?? WEAPONS[Math.floor(r() * WEAPONS.length)];
       kills.push(mk(round, first + gap * k, spec.hs ? true : r() < 0.3, weapon, k));
     }
+
     round.kills.push(...kills);
     const start = Math.max(0, kills[0].t - 3);
     const end = Math.min(demo.duration, kills[kills.length - 1].t + 4);
@@ -282,6 +303,7 @@ export function buildDetail(demo: Demo): Detail {
     free.length,
     Math.max(0, demo.kills - highlights.reduce((n, h) => n + h.kills.length, 0)),
   );
+
   while (fillers > 0) {
     const round = rounds[Math.floor(r() * rounds.length)];
     if (round.kills.length > 0) continue;
@@ -289,10 +311,12 @@ export function buildDetail(demo: Demo): Detail {
     round.kills.push(mk(round, t, r() < 0.3, WEAPONS[Math.floor(r() * WEAPONS.length)], 0));
     fillers--;
   }
+
   for (const round of rounds) round.kills.sort((a, b) => a.t - b.t);
   const kills = rounds.flatMap((rd) => rd.kills);
   const detail = { demo, rounds, kills, highlights };
   cache.set(demo.id, detail);
+
   return detail;
 }
 
@@ -304,6 +328,7 @@ export function roundAt(rounds: Round[], t: number): Round {
     if (rounds[mid].start <= t) lo = mid;
     else hi = mid - 1;
   }
+
   return rounds[lo];
 }
 
@@ -311,6 +336,7 @@ export function customClip(demo: Detail, round: Round): Highlight {
   const kills = round.kills;
   const first = kills.length ? kills[0].t : round.start + 2;
   const last = kills.length ? kills[kills.length - 1].t : first;
+
   return {
     id: `${demo.demo.id}-c${round.n}`,
     kind: "custom",

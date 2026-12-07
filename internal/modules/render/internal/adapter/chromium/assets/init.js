@@ -8,35 +8,49 @@
 (() => {
   const getContext = HTMLCanvasElement.prototype.getContext;
   HTMLCanvasElement.prototype.getContext = function (type, attrs) {
-    if (type === "webgl2" || type === "webgl") attrs = { ...(attrs || {}), preserveDrawingBuffer: true };
+    if (type === "webgl2" || type === "webgl")
+      attrs = { ...(attrs || {}), preserveDrawingBuffer: true };
     return getContext.call(this, type, attrs);
   };
 
   const realNow = performance.now.bind(performance);
   const realDate = Date.now.bind(Date);
-  let virtual = false, vnow = 0, vdate = 0;
+  let virtual = false,
+    vnow = 0,
+    vdate = 0;
   performance.now = () => (virtual ? vnow : realNow());
   Date.now = () => (virtual ? vdate : realDate());
   window.__setVirtual = (on) => {
-    if (on) { vnow = realNow(); vdate = realDate(); }
+    if (on) {
+      vnow = realNow();
+      vdate = realDate();
+    }
+
     virtual = on;
   };
 
   const realRaf = window.requestAnimationFrame.bind(window);
   const queue = [];
-  let id = 0, fake = 0, manual = false;
-  window.__setManual = (on) => { manual = on; };
+  let id = 0,
+    fake = 0,
+    manual = false;
+  window.__setManual = (on) => {
+    manual = on;
+  };
+
   window.requestAnimationFrame = (cb) => {
     if (!manual) return realRaf(cb);
     queue.push([++id, cb]);
+
     return id;
   };
+
   window.cancelAnimationFrame = () => {};
   window.__queued = () => queue.length;
-  // Runs the callbacks queued so far; each one queues its successor for the next step.
   window.__step = (dtMs) => {
     fake += dtMs;
-    vnow += dtMs; vdate += dtMs;
+    vnow += dtMs;
+    vdate += dtMs;
     const cur = queue.splice(0);
     for (const [, cb] of cur) cb(fake);
   };
@@ -45,12 +59,22 @@
   const rate = 48000;
   AudioContext.prototype.createScriptProcessor = function (bufferSize, inCh, outCh) {
     const node = {
-      onaudioprocess: null, bufferSize, channelCount: outCh,
-      connect() { return node; }, disconnect() {}, addEventListener() {}, removeEventListener() {},
+      onaudioprocess: null,
+      bufferSize,
+      channelCount: outCh,
+      connect() {
+        return node;
+      },
+      disconnect() {},
+      addEventListener() {},
+      removeEventListener() {},
     };
+
     nodes.push(node);
+
     return node;
   };
+
   let pending = [];
   let have = 0;
   const pump = () => {
@@ -59,15 +83,27 @@
       const len = node.bufferSize;
       const chans = [new Float32Array(len), new Float32Array(len)];
       const outputBuffer = {
-        numberOfChannels: 2, length: len, sampleRate: rate, duration: len / rate,
-        getChannelData: (c) => chans[c], copyToChannel() {}, copyFromChannel() {},
+        numberOfChannels: 2,
+        length: len,
+        sampleRate: rate,
+        duration: len / rate,
+        getChannelData: (c) => chans[c],
+        copyToChannel() {},
+        copyFromChannel() {},
       };
-      node.onaudioprocess({ outputBuffer, inputBuffer: outputBuffer, playbackTime: 0, type: "audioprocess" });
+
+      node.onaudioprocess({
+        outputBuffer,
+        inputBuffer: outputBuffer,
+        playbackTime: 0,
+        type: "audioprocess",
+      });
+
       pending.push(chans);
       have += len;
     }
   };
-  // Returns exactly n stereo samples, interleaved f32.
+
   window.__audioTake = (n) => {
     let guard = 0;
     while (have < n && guard++ < 64) pump();
@@ -81,11 +117,18 @@
         out[(w + i) * 2] = c[0][i];
         out[(w + i) * 2 + 1] = c[1][i];
       }
+
       w += take;
-      if (take === len) pending.shift(); else pending[0] = [c[0].subarray(take), c[1].subarray(take)];
+      if (take === len) pending.shift();
+      else pending[0] = [c[0].subarray(take), c[1].subarray(take)];
       have -= take;
     }
+
     return out;
   };
-  window.__audioFlush = () => { pending = []; have = 0; };
+
+  window.__audioFlush = () => {
+    pending = [];
+    have = 0;
+  };
 })();

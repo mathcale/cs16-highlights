@@ -1,27 +1,31 @@
 import { useEffect } from "react";
+
 import { Library } from "./components/Library";
 import { DemoView } from "./components/DemoView";
 import { TopBar } from "./components/TopBar";
 import { Tooltips } from "./components/Tooltips";
 import { init, setDrawer, useStore } from "./store";
 
-// The layout playground (src/playground): Ctrl+Shift+P or ?playground opens it in any build, and
-// dev builds also show a small link. The production UI shows nothing.
 function PlaygroundLink() {
   useEffect(() => {
     if (new URLSearchParams(window.location.search).has("playground")) {
       window.location.replace("/playground.html");
     }
+
     const onKey = (e: KeyboardEvent) => {
       if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === "p") {
         e.preventDefault();
         window.location.assign("/playground.html");
       }
     };
+
     window.addEventListener("keydown", onKey);
+
     return () => window.removeEventListener("keydown", onKey);
   }, []);
+
   if (!import.meta.env.DEV) return null;
+
   return (
     <a
       href="/playground.html"
@@ -51,7 +55,9 @@ export function App() {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") setDrawer(false);
     };
+
     window.addEventListener("keydown", onKey);
+
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 

@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+
 import { date, clock, size } from "../format";
 import { chooseDemo, chooseFolder, openDemo, scan, setFilter, useStore } from "../store";
 
@@ -13,6 +14,7 @@ export function Library() {
   const shown = useMemo(() => {
     const q = filter.trim().toLowerCase();
     if (!q) return demos;
+
     return demos.filter((d) => `${d.map} ${d.server} ${d.name}`.toLowerCase().includes(q));
   }, [demos, filter]);
 
@@ -110,9 +112,8 @@ export function Library() {
   );
 }
 
-// The last two folders of a path, which is what tells demo folders apart; the full path is in
-// the tooltip.
 function shortDir(dir: string): string {
   const parts = dir.split(/[\\/]/).filter(Boolean);
+
   return parts.length > 2 ? parts.slice(-2).join("/") : dir;
 }

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+
 import { clock, weaponName } from "../../format";
 import type { Round } from "../mock";
 import {
@@ -42,6 +43,7 @@ export function Rounds() {
       }),
     [detail, filter, highlights],
   );
+
   const round = detail.rounds[n - 1];
   const hl = highlights.find((h) => h.round === n);
 
@@ -56,11 +58,8 @@ export function Rounds() {
   };
 
   useEffect(() => {
-    listRef.current
-      ?.querySelector('[data-sel="true"]')
-      ?.scrollIntoView({ block: "center" });
+    listRef.current?.querySelector('[data-sel="true"]')?.scrollIntoView({ block: "center" });
     // Scroll when the selection or the filter changes, not on every row render.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [n, filter, mode]);
 
   const step = (d: number) => {
@@ -78,6 +77,7 @@ export function Rounds() {
     won: detail.rounds.filter((r) => r.won).length,
     lost: detail.rounds.filter((r) => !r.won).length,
   };
+
   const labels: [Filter, string][] = [
     ["all", "All"],
     ["kills", "With kills"],
@@ -124,6 +124,7 @@ export function Rounds() {
           >
             {rows.map((r) => {
               const h = highlights.find((x) => x.round === r.n);
+
               return (
                 <li key={r.n}>
                   <button
@@ -168,7 +169,8 @@ export function Rounds() {
           </div>
         )}
         <p className="pg-rounds-foot">
-          {rows.length} of {detail.rounds.length} rounds &middot; {kills} kills in {withKills} rounds
+          {rows.length} of {detail.rounds.length} rounds &middot; {kills} kills in {withKills}{" "}
+          rounds
         </p>
       </section>
 
@@ -212,7 +214,11 @@ export function Rounds() {
               </div>
               <div className="pg-rounds-actions">
                 <ClipAction n={round.n} />
-                {hl && <p className="pg-muted">{kindTitle(hl)}, score {hl.score}</p>}
+                {hl && (
+                  <p className="pg-muted">
+                    {kindTitle(hl)}, score {hl.score}
+                  </p>
+                )}
                 <RenderBox compact />
               </div>
             </div>
@@ -226,13 +232,19 @@ export function Rounds() {
 function useRoundsApi() {
   const pg = usePg();
   const { seek } = useTime();
+
   return { ...pg, seekRound: (r: Round) => seek(r.start) };
 }
 
 function JumpKill({ k, i }: { k: Round["kills"][number]; i: number }) {
   const { t, seek } = useTime();
+
   return (
-    <button type="button" data-now={t >= k.t - 0.2 && t < k.t + 1.5} onClick={() => seek(k.t - 1.5)}>
+    <button
+      type="button"
+      data-now={t >= k.t - 0.2 && t < k.t + 1.5}
+      onClick={() => seek(k.t - 1.5)}
+    >
       <span className="pg-kn">{i + 1}</span>
       <span className="pg-kv">{k.victim}</span>
       <span className="pg-kw">{weaponName(k.weapon)}</span>
@@ -252,7 +264,9 @@ function ClipAction({ n }: { n: number }) {
       </button>
     );
   }
+
   const on = isOn(h.id);
+
   return (
     <button type="button" className={`btn ${on ? "" : "btn-primary"}`} onClick={() => toggle(h.id)}>
       <Icon name={on ? "check" : "plus"} /> {on ? "In the render" : "Add to the render"}

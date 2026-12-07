@@ -23,6 +23,7 @@ export function Tooltips() {
       current = null;
       setTip(null);
     };
+
     const show = (el: Element, x: number) => {
       const text = el.getAttribute("data-tip");
       if (!text) return;
@@ -33,6 +34,7 @@ export function Tooltips() {
         SHOW_DELAY_MS,
       );
     };
+
     const onOver = (e: PointerEvent) => {
       const el = e.target instanceof Element ? e.target.closest("[data-tip]") : null;
       if (el === current) return;
@@ -42,6 +44,7 @@ export function Tooltips() {
         show(el, e.clientX);
       }
     };
+
     const onFocus = (e: FocusEvent) => {
       const el = e.target instanceof Element ? e.target.closest("[data-tip]") : null;
       hide();
@@ -51,6 +54,7 @@ export function Tooltips() {
         show(el, r.left + r.width / 2);
       }
     };
+
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && hide();
     document.addEventListener("pointerover", onOver);
     document.addEventListener("pointerdown", hide, true);
@@ -59,6 +63,7 @@ export function Tooltips() {
     document.addEventListener("keydown", onKey);
     window.addEventListener("scroll", hide, true);
     window.addEventListener("blur", hide);
+
     return () => {
       clearTimeout(timer);
       document.removeEventListener("pointerover", onOver);
@@ -85,6 +90,7 @@ export function Tooltips() {
     left,
     ...(flip ? { bottom: window.innerHeight - tip.top + GAP_PX } : { top: tip.bottom + GAP_PX }),
   };
+
   return (
     <div ref={boxRef} className="tooltip" role="tooltip" style={style}>
       {tip.text}

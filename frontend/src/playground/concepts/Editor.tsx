@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+
 import { clock } from "../../format";
 import {
   DemoChip,
@@ -23,6 +24,7 @@ export function Editor() {
   const { t } = useTime();
   const { setDemoId } = useShell();
   const [query, setQuery] = useState("");
+
   return (
     <div className="pg-ed">
       <aside className="pg-ed-lib" aria-label="Library">
@@ -65,7 +67,8 @@ export function Editor() {
 }
 
 function Timeline() {
-  const { detail, demo, highlights, selId, select, isOn, toggle, clipOf, setTrim, playing } = usePg();
+  const { detail, demo, highlights, selId, select, isOn, toggle, clipOf, setTrim, playing } =
+    usePg();
   const { t, seek } = useTime();
   const scroller = useRef<HTMLDivElement>(null);
   const [view, setView] = useState({ left: 0, width: 800 });
@@ -82,6 +85,7 @@ function Timeline() {
     el.addEventListener("scroll", sync, { passive: true });
     const ro = new ResizeObserver(sync);
     ro.observe(el);
+
     return () => {
       el.removeEventListener("scroll", sync);
       ro.disconnect();
@@ -93,6 +97,7 @@ function Timeline() {
     anchor.current = { time: (view.left + x) / pps, x };
     setPps(next);
   };
+
   const zoomRef = useRef(zoom);
   zoomRef.current = zoom;
 
@@ -114,7 +119,9 @@ function Timeline() {
       const box = el.getBoundingClientRect();
       zoomRef.current(e.deltaY < 0 ? 1.25 : 0.8, e.clientX - box.left);
     };
+
     el.addEventListener("wheel", onWheel, { passive: false });
+
     return () => el.removeEventListener("wheel", onWheel);
   }, []);
 
@@ -126,7 +133,6 @@ function Timeline() {
     const mid = ((c.a + c.b) / 2) * pps;
     el.scrollLeft = Math.max(0, mid - el.clientWidth / 2);
     // Only recentre when the selection changes, not on every zoom or trim.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selId]);
 
   useEffect(() => {
@@ -143,7 +149,8 @@ function Timeline() {
   const from = Math.max(0, view.left - 300) / pps;
   const to = (view.left + view.width + 300) / pps;
   const ticks: number[] = [];
-  for (let s = Math.floor(from / step) * step; s <= Math.min(to, demo.duration); s += step) ticks.push(s);
+  for (let s = Math.floor(from / step) * step; s <= Math.min(to, demo.duration); s += step)
+    ticks.push(s);
 
   const scrub = (e: React.PointerEvent<HTMLDivElement>) => {
     const box = e.currentTarget.getBoundingClientRect();
@@ -217,6 +224,7 @@ function Timeline() {
                 const c = clipOf(h);
                 const w = (c.b - c.a) * pps;
                 const sel = h.id === selId;
+
                 return (
                   <div
                     key={h.id}
@@ -234,8 +242,14 @@ function Timeline() {
                     {w > 40 && <b>{kindText(h.kind)}</b>}
                     {sel && (
                       <>
-                        <span className="pg-handle pg-handle-a" onPointerDown={trim("a", h.id, c.a, c.b)} />
-                        <span className="pg-handle pg-handle-b" onPointerDown={trim("b", h.id, c.a, c.b)} />
+                        <span
+                          className="pg-handle pg-handle-a"
+                          onPointerDown={trim("a", h.id, c.a, c.b)}
+                        />
+                        <span
+                          className="pg-handle pg-handle-b"
+                          onPointerDown={trim("b", h.id, c.a, c.b)}
+                        />
                       </>
                     )}
                   </div>

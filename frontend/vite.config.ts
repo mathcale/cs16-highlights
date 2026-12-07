@@ -36,32 +36,42 @@ function listFiles(dir: string, prefix: string): string[] {
   return readdirSync(dir).flatMap((name) => {
     const full = join(dir, name);
     const rel = `${prefix}/${name}`;
+
     return statSync(full).isDirectory() ? listFiles(full, rel) : [rel];
   });
 }
 
 // The library locates its files with new URL("../engine/x", import.meta.url), which makes Vite
 // emit a second copy of every wasm under assets/. Point those at /xash/ instead.
-const PACKAGE_URL = /new URL\(\s*"\.\.\/((?:engine|assets)\/[^"]+)",\s*import\.meta\.url\s*\)\.href/g;
+const PACKAGE_URL =
+  /new URL\(\s*"\.\.\/((?:engine|assets)\/[^"]+)",\s*import\.meta\.url\s*\)\.href/g;
 
 function xashEngine(): Plugin {
   const files = [...XASH_DIRS.flatMap((d) => listFiles(join(XASH_PACKAGE, d), d)), ...XASH_FILES];
+
   return {
     name: "xash-engine",
     enforce: "pre",
     transform(code, id) {
       if (!id.includes("node_modules/xash-cs-demo/dist/")) return null;
       const out = code.replace(PACKAGE_URL, (_m, rel: string) => JSON.stringify(`/xash/${rel}`));
+
       return out === code ? null : { code: out, map: null };
     },
     configureServer(server) {
       server.middlewares.use("/xash/", (req, res, next) => {
-        const rel = normalize(decodeURIComponent((req.url ?? "").split("?")[0])).replace(/^[\\/]+/, "");
+        const rel = normalize(decodeURIComponent((req.url ?? "").split("?")[0])).replace(
+          /^[\\/]+/,
+          "",
+        );
+
         const file = resolve(XASH_PACKAGE, "." + sep + rel);
         if (!file.startsWith(XASH_PACKAGE + sep) || !files.includes(rel.split(sep).join("/"))) {
           next();
+
           return;
         }
+
         res.setHeader("Content-Type", MIME[extname(file)] ?? "application/octet-stream");
         res.end(readFileSync(file));
       });
@@ -74,6 +84,7 @@ function xashEngine(): Plugin {
           source: readFileSync(join(XASH_PACKAGE, rel)),
         });
       }
+
       for (const name of readdirSync(XASH_LIB_DIR).filter((n) => n.endsWith(".js"))) {
         this.emitFile({
           type: "asset",
@@ -92,7 +103,6 @@ export default defineConfig({
     port: Number(process.env.WAILS_VITE_PORT) || 9245,
     strictPort: true,
   },
-  // The layout playground (src/playground) is a second page next to the app.
   build: {
     rollupOptions: {
       input: {

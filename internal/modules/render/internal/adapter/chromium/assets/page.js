@@ -1,8 +1,11 @@
-// The capture page. The Go side drives it through window.capture: probe() checks WebGL2,
-// boot() starts the engine on the demo, cue() seeks and switches to stepped time, record()
-// steps frames and posts each JPEG (and at the end the audio) back to the local server.
 import {
-  ENGINE_ARGS, GAME_ROOT, PatchedXash, installDemoFile, installSharedFiles, releaseCorePack, writeFs,
+  ENGINE_ARGS,
+  GAME_ROOT,
+  PatchedXash,
+  installDemoFile,
+  installSharedFiles,
+  releaseCorePack,
+  writeFs,
 } from "/xash/lib/index.js";
 import { ENGINE_BASE_URL, fetchBootFiles } from "/capture/boot.js";
 
@@ -45,6 +48,7 @@ function probe() {
   const ext = gl.getExtension("WEBGL_debug_renderer_info");
   const name = ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : "unknown";
   gl.getExtension("WEBGL_lose_context")?.loseContext();
+
   return name;
 }
 
@@ -53,7 +57,12 @@ function probe() {
 function mirrorWads(fs) {
   const dir = `${GAME_ROOT}/cstrike/wads`;
   let names = [];
-  try { names = fs.readdir(dir); } catch { return; }
+  try {
+    names = fs.readdir(dir);
+  } catch {
+    return;
+  }
+
   for (const name of names) {
     if (name.startsWith(".")) continue;
     fs.writeFile(`${GAME_ROOT}/cstrike/${name}`, fs.readFile(`${dir}/${name}`));
@@ -76,6 +85,7 @@ async function boot(demoPath) {
     print: engineLine,
     printErr: (t) => engineLine(`ERR ${t}`),
   });
+
   await engine.init();
   engine.resize(WIDTH, HEIGHT, false);
   const fs = engine.em.FS;
@@ -99,12 +109,15 @@ async function boot(demoPath) {
       lastKick = now;
       run(PLAY_COMMAND);
     }
+
     if (engine.exited) throw new Error("the engine stopped");
     if (now - started > PLAY_TIMEOUT_MS) throw new Error("the engine did not start the demo");
     await sleep(100);
   }
+
   run("demo_pause 1");
   await resizeTo(WIDTH, HEIGHT);
+
   return { map: files.mapName, length: state().length };
 }
 
@@ -115,8 +128,11 @@ async function resizeTo(width, height) {
   const t0 = performance.now();
   while (canvas.width !== width || canvas.height !== height) {
     if (performance.now() - t0 > 10000) {
-      throw new Error(`the engine renders ${canvas.width}x${canvas.height}, not ${width}x${height}`);
+      throw new Error(
+        `the engine renders ${canvas.width}x${canvas.height}, not ${width}x${height}`,
+      );
     }
+
     await sleep(50);
   }
 }
@@ -143,34 +159,50 @@ async function cue({ seekTo, warm, fps }) {
   for (let polls = 0; ; polls++) {
     const s = state();
     sawSeeking ||= s.seeking;
-    if ((sawSeeking || polls >= SEEK_SETTLE_POLLS) && !s.seeking && Math.abs(s.time - seekTo) < SEEK_TOLERANCE) break;
+    if (
+      (sawSeeking || polls >= SEEK_SETTLE_POLLS) &&
+      !s.seeking &&
+      Math.abs(s.time - seekTo) < SEEK_TOLERANCE
+    )
+      break;
     if (engine.exited) throw new Error("the engine stopped while seeking");
     if (polls > MAX_SEEK_POLLS) throw new Error("the seek did not finish");
     if (stepping) __step(dt);
     await sleep(20);
   }
+
   run("hud_draw 1");
   if (!stepping) {
     __setManual(true);
+
     while (__queued() === 0) await sleep(10);
     __setVirtual(true);
     stepping = true;
   }
+
   __step(dt);
   run("demo_pause 0");
+
   for (let i = 0; i < warm; i++) {
     __step(dt);
     __audioTake(Math.round((AUDIO_RATE * (i + 1)) / fps) - Math.round((AUDIO_RATE * i) / fps));
   }
+
   __audioFlush();
   audio = [];
   audioSamples = 0;
+
   return { time: state().time };
 }
 
 const toBlob = () =>
   new Promise((resolve, reject) =>
-    canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("the canvas gave no image"))), "image/jpeg", JPEG_QUALITY));
+    canvas.toBlob(
+      (b) => (b ? resolve(b) : reject(new Error("the canvas gave no image"))),
+      "image/jpeg",
+      JPEG_QUALITY,
+    ),
+  );
 
 const TOKEN = q.get("t") ?? "";
 
@@ -179,8 +211,6 @@ async function post(url, body) {
   if (!res.ok) throw new Error(`${url}: ${res.status}`);
 }
 
-// Steps frames first..first+count-1 and posts each JPEG to /capture/frame?i=<index>. Encoding
-// and upload overlap the next engine step; the server restores the order by index.
 async function record({ first, count, fps }) {
   const dt = 1000 / fps;
   const flying = [];
@@ -197,7 +227,9 @@ async function record({ first, count, fps }) {
     audioSamples += n;
     if (flying.length >= IN_FLIGHT) await flying.shift();
   }
+
   await Promise.all(flying);
+
   return { time: last, first: firstTime };
 }
 
@@ -208,11 +240,16 @@ async function finish() {
     out.set(chunk, at);
     at += chunk.length;
   }
+
   audio = [];
   await post("/capture/audio", out);
 }
 
 window.capture = {
-  probe, boot, cue, record, finish,
+  probe,
+  boot,
+  cue,
+  record,
+  finish,
   tail: () => log.slice(-8).join(" / "),
 };

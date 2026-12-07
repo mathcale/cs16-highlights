@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+
 import { clock, date, kindLabel, size } from "../../format";
 import { LIBRARY, buildDetail, type Demo } from "../mock";
 import { KindBadge, kindText } from "../parts";
@@ -26,8 +27,12 @@ export function Dashboard() {
 
   const maps = useMemo(() => [...new Set(LIBRARY.map((d) => d.map))].sort(), []);
   const demos = useMemo(() => {
-    let list = LIBRARY.filter((d) => map === "all" || d.map === map).sort((a, b) => a.date - b.date);
+    let list = LIBRARY.filter((d) => map === "all" || d.map === map).sort(
+      (a, b) => a.date - b.date,
+    );
+
     if (last > 0) list = list.slice(-last);
+
     return list;
   }, [map, last]);
 
@@ -42,6 +47,7 @@ export function Dashboard() {
   const byMap = useMemo(() => {
     const m = new Map<string, Demo[]>();
     for (const d of demos) m.set(d.map, [...(m.get(d.map) ?? []), d]);
+
     return [...m.entries()].sort((a, b) => b[1].length - a[1].length);
   }, [demos]);
 
@@ -53,6 +59,7 @@ export function Dashboard() {
       hs: (d: Demo) => d.hsPct,
       hl: (d: Demo) => d.hls.length,
     }[sort];
+
     return list.sort((a, b) => key(b) - key(a));
   }, [demos, sort]);
 
@@ -92,9 +99,17 @@ export function Dashboard() {
       </header>
 
       <div className="pg-kpis">
-        <Kpi label="K/D" value={(kills / Math.max(1, deaths)).toFixed(2)} sub={`${kills} / ${deaths}`} />
+        <Kpi
+          label="K/D"
+          value={(kills / Math.max(1, deaths)).toFixed(2)}
+          sub={`${kills} / ${deaths}`}
+        />
         <Kpi label="Headshots" value={`${hs.toFixed(0)}%`} sub="of kills" />
-        <Kpi label="3K or better" value={String(multi)} sub={`${(multi / Math.max(1, demos.length)).toFixed(1)} per demo`} />
+        <Kpi
+          label="3K or better"
+          value={String(multi)}
+          sub={`${(multi / Math.max(1, demos.length)).toFixed(1)} per demo`}
+        />
         <Kpi label="Highlights" value={String(hl)} sub="found" accent />
       </div>
 
@@ -103,14 +118,22 @@ export function Dashboard() {
           <section className="pg-card-box" aria-label="K/D over time">
             <ChartHead
               title="K/D per demo"
-              readout={hover ? `${day.format(hover.date * 1000)} ${hover.map}: ${kd(hover).toFixed(2)}` : "oldest to newest"}
+              readout={
+                hover
+                  ? `${day.format(hover.date * 1000)} ${hover.map}: ${kd(hover).toFixed(2)}`
+                  : "oldest to newest"
+              }
             />
             <Line demos={demos} current={demoId} onHover={setHover} onPick={setDemoId} />
           </section>
           <section className="pg-card-box" aria-label="Headshot percentage">
             <ChartHead
               title="Headshot %"
-              readout={hover ? `${day.format(hover.date * 1000)} ${hover.map}: ${hover.hsPct}%` : "per demo"}
+              readout={
+                hover
+                  ? `${day.format(hover.date * 1000)} ${hover.map}: ${hover.hsPct}%`
+                  : "per demo"
+              }
             />
             <Bars demos={demos} current={demoId} onHover={setHover} onPick={setDemoId} />
           </section>
@@ -142,7 +165,12 @@ export function Dashboard() {
                     ["hl", "Highlights"],
                   ] as const
                 ).map(([k, label]) => (
-                  <button key={k} type="button" aria-pressed={sort === k} onClick={() => setSort(k)}>
+                  <button
+                    key={k}
+                    type="button"
+                    aria-pressed={sort === k}
+                    onClick={() => setSort(k)}
+                  >
                     {label}
                   </button>
                 ))}
@@ -204,6 +232,7 @@ export function Dashboard() {
                   const k = ds.reduce((n, d) => n + d.kills, 0);
                   const de = ds.reduce((n, d) => n + d.deaths, 0);
                   const h = ds.reduce((n, d) => n + d.hsPct * d.kills, 0) / Math.max(1, k);
+
                   return (
                     <tr key={m}>
                       <td>{m}</td>
@@ -228,7 +257,17 @@ export function Dashboard() {
   );
 }
 
-function Kpi({ label, value, sub, accent }: { label: string; value: string; sub: string; accent?: boolean }) {
+function Kpi({
+  label,
+  value,
+  sub,
+  accent,
+}: {
+  label: string;
+  value: string;
+  sub: string;
+  accent?: boolean;
+}) {
   return (
     <div className="pg-kpi" data-accent={accent}>
       <span>{label}</span>
@@ -263,10 +302,16 @@ function Line({ demos, current, onHover, onPick }: ChartProps) {
   const x = (i: number) => (demos.length < 2 ? W / 2 : 10 + (i / (demos.length - 1)) * (W - 20));
   const y = (v: number) => H - 8 - (v / max) * (H - 16);
   const pts = vals.map((v, i) => `${x(i)},${y(v)}`).join(" ");
+
   return (
     <div className="pg-chart" onPointerLeave={() => onHover(null)}>
       <span className="pg-axis pg-axis-top">{max.toFixed(1)}</span>
-      <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" role="img" aria-label="K/D per demo">
+      <svg
+        viewBox={`0 0 ${W} ${H}`}
+        preserveAspectRatio="none"
+        role="img"
+        aria-label="K/D per demo"
+      >
         <line x1="0" x2={W} y1={y(1)} y2={y(1)} className="pg-ref" />
         <polyline points={pts} className="pg-line" />
         {demos.map((d, i) => (
@@ -282,7 +327,10 @@ function Line({ demos, current, onHover, onPick }: ChartProps) {
           />
         ))}
       </svg>
-      <span className="pg-axis pg-axis-ref" style={{ bottom: `${((1 / max) * (H - 16) + 8) / H * 100}%` }}>
+      <span
+        className="pg-axis pg-axis-ref"
+        style={{ bottom: `${(((1 / max) * (H - 16) + 8) / H) * 100}%` }}
+      >
         1.0
       </span>
     </div>
@@ -312,10 +360,8 @@ function Bars({ demos, current, onHover, onPick }: ChartProps) {
 }
 
 function Stacked({ demos, current, onHover, onPick }: ChartProps) {
-  const max = Math.max(
-    4,
-    ...demos.map((d) => d.multi.k2 + d.multi.k3 + d.multi.k4 + d.multi.k5),
-  );
+  const max = Math.max(4, ...demos.map((d) => d.multi.k2 + d.multi.k3 + d.multi.k4 + d.multi.k5));
+
   return (
     <div className="pg-chart pg-bars" onPointerLeave={() => onHover(null)}>
       <span className="pg-axis pg-axis-top">{max}</span>
@@ -363,13 +409,12 @@ function MapGroup({
         .slice(0, 6),
     [demos],
   );
+
   return (
     <details className="pg-group" open={open}>
       <summary>
         <span>{map}</span>
-        <span className="pg-muted">
-          {demos.reduce((n, d) => n + d.hls.length, 0)} highlights
-        </span>
+        <span className="pg-muted">{demos.reduce((n, d) => n + d.hls.length, 0)} highlights</span>
       </summary>
       <ul>
         {items.map(({ d, h }) => (
