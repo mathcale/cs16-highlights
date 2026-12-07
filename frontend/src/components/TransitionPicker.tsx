@@ -394,7 +394,9 @@ export function TransitionPicker({ clip, next }: { clip: Clip; next: Clip }) {
           return;
         }
 
-        const quiet = err instanceof CaptureError && err.kind === 'cancelled';
+        const quiet =
+          err instanceof CaptureError &&
+          (err.kind === 'cancelled' || (err.kind === 'preempted' && cachedEdges(key) !== null));
         setStatus(
           quiet
             ? { name: 'idle' }
