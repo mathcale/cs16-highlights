@@ -1,28 +1,42 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
 import type {
   KillDTO,
   MatchResult,
 } from '../../bindings/github.com/mathcale/cs16-highlights/cmd/cs16hl-app/models';
 
+import { Icon } from './Icon';
+import { LABEL_W, VideoTrack } from './VideoTrack';
+
 import { clock, clockFine, kindLabel, weaponName } from '../format';
 import {
   addManualClip,
   highlightClipId,
-  setClipRange,
   requestSeek,
-  setZoom,
+  selectClip,
+  selectHighlight,
+  setClipRange,
+  setCursor,
+  setScrubbing,
   toggleHighlight,
   useStore,
 } from '../store';
 
-const TICK_STEPS = [5, 10, 15, 30, 60, 120, 300, 600, 1200];
-const MIN_TICK_PX = 72;
+const ROW_H = 24;
+const TRACK_PAD = 6;
+const RULER_H = 22;
+const MAX_PPS = 40;
+const WHEEL_ZOOM = 1.25;
+const BUTTON_ZOOM = 1.5;
+const TICK_STEPS = [1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600];
+const MIN_TICK_PX = 84;
 const KEY_STEP = 0.5;
 const KEY_STEP_BIG = 5;
-const CHIP_BASE_PX = 20;
-const CHIP_CHAR_PX = 7.5;
+const CHIP_BASE_PX = 14;
+const CHIP_CHAR_PX = 7;
 const CHIP_CHECK_PX = 14;
+const EDGE_PX = 48;
+const OVERSCAN_PX = 300;
 
 function killTip(kill: KillDTO): string {
   const weapon = weaponName(kill.weapon) + (kill.headshot ? ', headshot' : '');
@@ -56,86 +70,198 @@ function packLanes<T extends { start: number; end: number }>(
     });
 }
 
-function useWidth(ref: React.RefObject<HTMLElement>) {
-  const [width, setWidth] = useState(0);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) {
-      return;
-    }
+function team(winner: string): 'T' | 'CT' | '' {
+  const w = winner.toUpperCase();
+  if (w === 'CT' || w.startsWith('COUNTER')) {
+    return 'CT';
+  }
 
-    const ro = new ResizeObserver(() => setWidth(el.clientWidth));
-    ro.observe(el);
-    setWidth(el.clientWidth);
+  return w.startsWith('T') ? 'T' : '';
+}
 
-    return () => ro.disconnect();
-  }, [ref]);
+function trackHeight(rows: number): number {
+  return rows * ROW_H + TRACK_PAD;
+}
 
-  return width;
+function drag(
+  e: React.PointerEvent<HTMLElement>,
+  move: (ev: PointerEvent) => void,
+  end?: () => void,
+) {
+  const target = e.currentTarget;
+  target.setPointerCapture(e.pointerId);
+
+  const up = () => {
+    target.removeEventListener('pointermove', move);
+    target.removeEventListener('pointerup', up);
+    target.removeEventListener('pointercancel', up);
+    end?.();
+  };
+
+  target.addEventListener('pointermove', move);
+  target.addEventListener('pointerup', up);
+  target.addEventListener('pointercancel', up);
 }
 
 export function Timeline({ match }: { match: MatchResult }) {
   const duration = Math.max(match.durationSeconds, 1);
-  const zoom = useStore((s) => s.zoom);
   const cursor = useStore((s) => s.cursor);
   const clips = useStore((s) => s.clips);
+  const selectedClipId = useStore((s) => s.selectedClipId);
+  const selectedHighlightId = useStore((s) => s.selectedHighlightId);
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const innerRef = useRef<HTMLDivElement>(null);
-  const viewWidth = useWidth(scrollRef);
+  const anchor = useRef<{ time: number; x: number } | null>(null);
+  const scrubbing = useRef(false);
+  const [view, setView] = useState({ left: 0, width: 900 });
+  const [pps, setPps] = useState(0);
+  const [fitted, setFitted] = useState(true);
 
-  const rounds = match.rounds ?? [];
-  const kills = match.kills ?? [];
-  const pxPerSecond = (viewWidth * zoom) / duration;
+  const fit = Math.max(0.02, (view.width - LABEL_W - 8) / duration);
+  const scale = fitted || pps === 0 ? fit : Math.min(MAX_PPS, Math.max(fit, pps));
+  const width = Math.ceil(duration * scale);
+
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el) {
+      return;
+    }
+
+    const sync = () => setView({ left: el.scrollLeft, width: el.clientWidth });
+    sync();
+    el.addEventListener('scroll', sync, { passive: true });
+    const ro = new ResizeObserver(sync);
+    ro.observe(el);
+
+    return () => {
+      el.removeEventListener('scroll', sync);
+      ro.disconnect();
+    };
+  }, []);
+
+  const zoomBy = (factor: number, x = (view.width + LABEL_W) / 2) => {
+    const next = Math.min(MAX_PPS, Math.max(fit, scale * factor));
+    anchor.current = { time: (view.left + x - LABEL_W) / scale, x };
+    setFitted(next <= fit);
+    setPps(next);
+  };
+
+  const zoomRef = useRef(zoomBy);
+  zoomRef.current = zoomBy;
+
+  useLayoutEffect(() => {
+    const el = scrollRef.current;
+    const a = anchor.current;
+    if (el && a) {
+      el.scrollLeft = Math.max(0, a.time * scale + LABEL_W - a.x);
+      anchor.current = null;
+    }
+  }, [scale]);
+
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el) {
+      return;
+    }
+
+    const onWheel = (e: WheelEvent) => {
+      if (!e.ctrlKey && !e.metaKey) {
+        return;
+      }
+
+      e.preventDefault();
+      const box = el.getBoundingClientRect();
+      zoomRef.current(e.deltaY < 0 ? WHEEL_ZOOM : 1 / WHEEL_ZOOM, e.clientX - box.left);
+    };
+
+    el.addEventListener('wheel', onWheel, { passive: false });
+
+    return () => el.removeEventListener('wheel', onWheel);
+  }, []);
+
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el || scrubbing.current) {
+      return;
+    }
+
+    const x = cursor * scale;
+    const visible = el.clientWidth - LABEL_W;
+
+    if (x < el.scrollLeft || x > el.scrollLeft + visible - EDGE_PX) {
+      el.scrollLeft = Math.max(0, x - visible * 0.2);
+    }
+    // Only follow the playhead, not every zoom change.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cursor]);
+
+  const from = Math.max(0, view.left - OVERSCAN_PX) / scale;
+  const to = (view.left + view.width + OVERSCAN_PX) / scale;
+  const rounds = (match.rounds ?? []).filter((r) => r.end >= from && r.start <= to);
+  const kills = (match.kills ?? []).filter((k) => k.time >= from && k.time <= to);
+
   const highlights = useMemo(
     () =>
-      packLanes(match.highlights ?? [], (h) =>
-        pxPerSecond > 0 ? (chipMinPx(kindLabel(h.kind), true) + 4) / pxPerSecond : 0,
-      ),
-    [match.highlights, pxPerSecond],
+      packLanes(match.highlights ?? [], (h) => (chipMinPx(kindLabel(h.kind), true) + 4) / scale),
+    [match.highlights, scale],
   );
 
-  const hlLanes = Math.max(1, ...highlights.map((h) => h.lane + 1));
+  const hlRows = Math.max(1, ...highlights.map((h) => h.lane + 1));
   const clipLanes = useMemo(() => packLanes(clips.map((c) => ({ ...c }))), [clips]);
   const clipRows = Math.max(1, ...clipLanes.map((c) => c.lane + 1));
-  const selected = new Set(clips.map((c) => c.id));
+  const added = new Set(clips.map((c) => c.id));
 
-  const pct = (t: number) => `${(t / duration) * 100}%`;
-  const tickStep = TICK_STEPS.find((s) => s * pxPerSecond >= MIN_TICK_PX) ?? TICK_STEPS.at(-1)!;
-  const ticks: number[] = [];
+  const step =
+    TICK_STEPS.find((s) => s * scale >= MIN_TICK_PX) ?? TICK_STEPS[TICK_STEPS.length - 1];
+  const minor = step * scale >= 140 ? step / 5 : step * scale >= 60 ? step / 2 : 0;
+  const ticks: { t: number; major: boolean }[] = [];
+  const stride = minor || step;
 
-  for (let t = 0; t <= duration; t += tickStep) {
-    ticks.push(t);
+  for (let t = Math.floor(from / stride) * stride; t <= Math.min(to, duration); t += stride) {
+    ticks.push({ t, major: Math.abs(t / step - Math.round(t / step)) < 1e-6 });
   }
 
   const timeAt = (clientX: number) => {
     const rect = innerRef.current?.getBoundingClientRect();
-    if (!rect || rect.width === 0) {
+    if (!rect) {
       return 0;
     }
 
-    return Math.min(duration, Math.max(0, ((clientX - rect.left) / rect.width) * duration));
+    return Math.min(duration, Math.max(0, (clientX - rect.left - LABEL_W) / scale));
+  };
+
+  const scrub = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0) {
+      return;
+    }
+
+    scrubbing.current = true;
+    setScrubbing(true);
+    const at = (ev: { clientX: number }) => Math.round(timeAt(ev.clientX) * 10) / 10;
+    let last = at(e);
+    setCursor(last);
+
+    drag(
+      e,
+      (ev) => {
+        last = at(ev);
+        setCursor(last);
+      },
+      () => {
+        scrubbing.current = false;
+        setScrubbing(false);
+        requestSeek(last);
+      },
+    );
   };
 
   const onDragEdge =
     (id: string, edge: 'start' | 'end') => (e: React.PointerEvent<HTMLElement>) => {
       e.stopPropagation();
-      const target = e.currentTarget;
-      target.setPointerCapture(e.pointerId);
-      const move = (ev: PointerEvent) => {
-        const t = Math.round(timeAt(ev.clientX) * 10) / 10;
-        setClipRange(id, { [edge]: t }, duration);
-      };
-
-      const up = () => {
-        target.removeEventListener('pointermove', move);
-        target.removeEventListener('pointerup', up);
-        target.removeEventListener('pointercancel', up);
-      };
-
-      target.addEventListener('pointermove', move);
-      target.addEventListener('pointerup', up);
-      target.addEventListener('pointercancel', up);
+      drag(e, (ev) => {
+        setClipRange(id, { [edge]: Math.round(timeAt(ev.clientX) * 10) / 10 }, duration);
+      });
     };
 
   const onEdgeKey =
@@ -146,233 +272,237 @@ export function Timeline({ match }: { match: MatchResult }) {
       }
 
       e.preventDefault();
-      const step = e.shiftKey ? KEY_STEP_BIG : KEY_STEP;
-      setClipRange(id, { [edge]: current + dir * step }, duration);
+      const stepBy = e.shiftKey ? KEY_STEP_BIG : KEY_STEP;
+      setClipRange(id, { [edge]: current + dir * stepBy }, duration);
     };
 
-  const lanes = [
-    { key: 'rounds', label: 'Rounds', rows: 1 },
-    { key: 'highlights', label: 'Highlights', rows: hlLanes },
-    { key: 'kills', label: 'Kills', rows: 1 },
-    { key: 'clips', label: 'Clips', rows: clipRows },
+  const rows = [
+    { key: 'rounds', label: 'Rounds', height: trackHeight(1) },
+    { key: 'kills', label: 'Kills', height: trackHeight(1) },
+    { key: 'highlights', label: 'Highlights', height: trackHeight(hlRows) },
+    { key: 'clips', label: 'Clips', height: trackHeight(clipRows) },
   ];
-  const rowHeight = (rows: number) => `calc(${rows} * var(--lane-row) + var(--lane-pad))`;
+
+  const itemTop = (lane: number) => TRACK_PAD / 2 + lane * ROW_H;
+  const zoomLabel = `${(scale / fit).toFixed(scale / fit < 10 ? 1 : 0)}x`;
 
   return (
     <section className="timeline" aria-label="Timeline">
-      <div className="tl-bar">
-        <p className="tl-cursor">
-          Cursor <strong>{clock(cursor)}</strong>
+      <header className="panel-head tl-head">
+        <button
+          type="button"
+          className="btn"
+          data-tip="Add a clip of 10 seconds at the playhead"
+          onClick={() => addManualClip(duration)}
+        >
+          <Icon name="plus" />
+          Add clip
+        </button>
+
+        <p className="tl-time" aria-label="Playhead">
+          {clockFine(cursor)}
         </p>
 
-        <div className="tl-actions">
-          <div className="zoom" role="group" aria-label="Zoom">
-            <button
-              type="button"
-              className="btn btn-icon"
-              aria-label="Zoom out"
-              disabled={zoom <= 1}
-              onClick={() => setZoom(zoom / 2)}
-            >
-              <svg viewBox="0 0 16 16" aria-hidden="true">
-                <path d="M3 8h10" />
-              </svg>
-            </button>
+        <span className="spacer" />
 
-            <span className="zoom-level">{zoom}x</span>
+        <p className="tl-hint">Ctrl + wheel to zoom, drag to scrub</p>
 
-            <button
-              type="button"
-              className="btn btn-icon"
-              aria-label="Zoom in"
-              disabled={zoom >= 16}
-              onClick={() => setZoom(zoom * 2)}
-            >
-              <svg viewBox="0 0 16 16" aria-hidden="true">
-                <path d="M3 8h10M8 3v10" />
-              </svg>
-            </button>
-          </div>
+        <div className="tl-zoom" role="group" aria-label="Zoom">
+          <button
+            type="button"
+            className="btn btn-icon"
+            aria-label="Zoom out"
+            disabled={scale <= fit}
+            onClick={() => zoomBy(1 / BUTTON_ZOOM)}
+          >
+            <Icon name="minus" />
+          </button>
 
-          <button type="button" className="btn btn-primary" onClick={() => addManualClip(duration)}>
-            Add clip here
+          <span className="tl-zoom-level">{zoomLabel}</span>
+
+          <button
+            type="button"
+            className="btn btn-icon"
+            aria-label="Zoom in"
+            disabled={scale >= MAX_PPS}
+            onClick={() => zoomBy(BUTTON_ZOOM)}
+          >
+            <Icon name="plus" />
+          </button>
+
+          <button
+            type="button"
+            className="btn"
+            disabled={fitted}
+            data-tip="Fit the whole match in the window"
+            onClick={() => zoomBy(fit / scale)}
+          >
+            Fit
           </button>
         </div>
-      </div>
+      </header>
 
-      <div className="tl-grid">
-        <div className="tl-labels" aria-hidden="true">
-          <div className="tl-ruler-label" />
+      <div className="tl-scroll" ref={scrollRef}>
+        <div
+          className="tl-inner"
+          ref={innerRef}
+          style={{ width: LABEL_W + width }}
+          onPointerDown={scrub}
+        >
+          <div className="tl-row tl-ruler-row" style={{ height: RULER_H }}>
+            <div className="tl-label tl-corner" onPointerDown={(e) => e.stopPropagation()} />
 
-          {lanes.map((l) => (
-            <div key={l.key} className="tl-label" style={{ height: rowHeight(l.rows) }}>
-              {l.label}
-            </div>
-          ))}
-        </div>
-
-        <div className="tl-scroll" ref={scrollRef}>
-          <div
-            className="tl-inner"
-            ref={innerRef}
-            style={{ width: `${zoom * 100}%` }}
-            onPointerDown={(e) => requestSeek(Math.round(timeAt(e.clientX) * 10) / 10)}
-          >
-            <div className="tl-ruler">
-              {ticks.map((t) => (
-                <span key={t} className="tick" style={{ left: pct(t) }}>
-                  {clock(t)}
+            <div className="tl-lane tl-ruler" style={{ width }}>
+              {ticks.map(({ t, major }) => (
+                <span key={t} className="tick" data-major={major} style={{ left: t * scale }}>
+                  {major && clock(t)}
                 </span>
               ))}
+
+              <i className="playhead-head" style={{ left: cursor * scale }} />
             </div>
-
-            <div className="lane" style={{ height: rowHeight(1) }}>
-              {rounds.map((r) => (
-                <div
-                  key={r.number}
-                  className="round"
-                  style={{ left: pct(r.start), width: `calc(${pct(r.end - r.start)} - 2px)` }}
-                  data-tip={`Round ${r.number}${r.winner ? `, ${r.winner} win` : ''}`}
-                >
-                  <span className="round-n">{r.number}</span>
-                  {r.winner && <span className="round-w">{r.winner}</span>}
-                </div>
-              ))}
-            </div>
-
-            <div className="lane" style={{ height: rowHeight(hlLanes) }}>
-              {highlights.map((h) => {
-                const on = selected.has(highlightClipId(h));
-                const label = kindLabel(h.kind);
-                const minPx = chipMinPx(label, on);
-
-                return (
-                  <button
-                    key={h.id}
-                    type="button"
-                    className="hl"
-                    aria-pressed={on}
-                    aria-label={`${h.title}, ${clock(h.start)} to ${clock(h.end)}${
-                      on ? ', added as a clip' : ''
-                    }`}
-                    data-tip={`${h.title}${on ? ' (added)' : ''}\n${clock(h.start)} to ${clock(
-                      h.end,
-                    )}\nScore ${h.score.toFixed(1)}`}
-                    style={{
-                      left: `min(${pct(h.start)}, calc(100% - ${minPx}px))`,
-                      width: pct(h.end - h.start),
-                      minWidth: `${minPx}px`,
-                      top: `calc(${h.lane} * var(--lane-row) + var(--lane-pad) / 2)`,
-                    }}
-                    onPointerDown={(e) => e.stopPropagation()}
-                    onClick={() => {
-                      toggleHighlight(h);
-                      requestSeek(h.start);
-                    }}
-                  >
-                    {on && (
-                      <svg className="hl-check" viewBox="0 0 16 16" aria-hidden="true">
-                        <path d="M3 8.5l3.2 3.2L13 5" />
-                      </svg>
-                    )}
-
-                    <span>{label}</span>
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="lane" style={{ height: rowHeight(1) }}>
-              {kills.map((k, i) => (
-                <span
-                  key={i}
-                  className="kill"
-                  data-hs={k.headshot}
-                  style={{ left: pct(k.time) }}
-                  data-tip={killTip(k)}
-                />
-              ))}
-            </div>
-
-            <div className="lane" style={{ height: rowHeight(clipRows) }}>
-              {clipLanes.map((c) => (
-                <div
-                  key={c.id}
-                  className="clipbar"
-                  data-tip={`${c.label} (${clock(c.start)} to ${clock(c.end)})`}
-                  style={{
-                    left: pct(c.start),
-                    width: pct(c.end - c.start),
-                    top: `calc(${c.lane} * var(--lane-row) + var(--lane-pad) / 2)`,
-                  }}
-                  onPointerDown={(e) => e.stopPropagation()}
-                  onClick={(e) => {
-                    if (!(e.target as HTMLElement).classList.contains('handle')) {
-                      requestSeek(c.start);
-                    }
-                  }}
-                >
-                  <span className="clipbar-label">{c.label}</span>
-
-                  <span
-                    className="handle handle-start"
-                    role="slider"
-                    tabIndex={0}
-                    aria-label={`${c.label} in point`}
-                    aria-valuemin={0}
-                    aria-valuemax={c.end}
-                    aria-valuenow={c.start}
-                    aria-valuetext={clock(c.start)}
-                    onPointerDown={onDragEdge(c.id, 'start')}
-                    onKeyDown={onEdgeKey(c.id, 'start', c.start)}
-                  />
-
-                  <span
-                    className="handle handle-end"
-                    role="slider"
-                    tabIndex={0}
-                    aria-label={`${c.label} out point`}
-                    aria-valuemin={c.start}
-                    aria-valuemax={duration}
-                    aria-valuenow={c.end}
-                    aria-valuetext={clock(c.end)}
-                    onPointerDown={onDragEdge(c.id, 'end')}
-                    onKeyDown={onEdgeKey(c.id, 'end', c.end)}
-                  />
-                </div>
-              ))}
-            </div>
-
-            <span className="playhead" style={{ left: pct(cursor) }} />
           </div>
+
+          {rows.map((r) => (
+            <div key={r.key} className="tl-row" style={{ height: r.height }}>
+              <div className="tl-label" onPointerDown={(e) => e.stopPropagation()}>
+                {r.label}
+              </div>
+
+              <div className="tl-lane" style={{ width }}>
+                {r.key === 'rounds' &&
+                  rounds.map((rd) => {
+                    const w = (rd.end - rd.start) * scale - 1;
+
+                    return (
+                      <div
+                        key={rd.number}
+                        className="round"
+                        data-team={team(rd.winner)}
+                        style={{ left: rd.start * scale, width: Math.max(1, w) }}
+                        data-tip={`Round ${rd.number}${rd.winner ? `, ${rd.winner} win` : ''}`}
+                      >
+                        {w > 24 && <span>{rd.number}</span>}
+                        {w > 64 && rd.winner && <span className="round-w">{rd.winner}</span>}
+                      </div>
+                    );
+                  })}
+
+                {r.key === 'kills' &&
+                  kills.map((k, i) => (
+                    <span
+                      key={i}
+                      className="kill"
+                      data-hs={k.headshot}
+                      style={{ left: k.time * scale }}
+                      data-tip={killTip(k)}
+                    />
+                  ))}
+
+                {r.key === 'highlights' &&
+                  highlights.map((h) => {
+                    const on = added.has(highlightClipId(h));
+                    const label = kindLabel(h.kind);
+                    const minPx = chipMinPx(label, on);
+                    const chipW = Math.max((h.end - h.start) * scale, minPx);
+
+                    return (
+                      <button
+                        key={h.id}
+                        type="button"
+                        className="hl"
+                        aria-pressed={on}
+                        data-selected={selectedHighlightId === h.id}
+                        aria-label={`${h.title}, ${clock(h.start)} to ${clock(h.end)}${
+                          on ? ', added as a clip' : ''
+                        }`}
+                        data-tip={`${h.title}${on ? ' (added)' : ''}\n${clock(h.start)} to ${clock(
+                          h.end,
+                        )}\nScore ${h.score.toFixed(1)}\nDouble click or Enter to ${
+                          on ? 'remove' : 'add'
+                        }`}
+                        style={{
+                          left: Math.min(h.start * scale, Math.max(0, width - chipW)),
+                          width: chipW,
+                          top: itemTop(h.lane),
+                        }}
+                        onPointerDown={(e) => e.stopPropagation()}
+                        onClick={() => {
+                          selectHighlight(h.id);
+                          requestSeek(h.start);
+                        }}
+                        onDoubleClick={(e) => toggleHighlight(h, e.timeStamp)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            toggleHighlight(h, e.timeStamp);
+                          }
+                        }}
+                      >
+                        {on && <Icon name="check" />}
+                        <span>{label}</span>
+                      </button>
+                    );
+                  })}
+
+                {r.key === 'clips' &&
+                  clipLanes.map((c) => {
+                    const w = Math.max(6, (c.end - c.start) * scale);
+
+                    return (
+                      <div
+                        key={c.id}
+                        className="clipbar"
+                        data-selected={c.id === selectedClipId}
+                        data-tip={`${c.label} (${clock(c.start)} to ${clock(c.end)})`}
+                        style={{ left: c.start * scale, width: w, top: itemTop(c.lane) }}
+                        onPointerDown={(e) => e.stopPropagation()}
+                        onClick={(e) => {
+                          if (!(e.target as HTMLElement).classList.contains('handle')) {
+                            selectClip(c.id);
+                            requestSeek(c.start);
+                          }
+                        }}
+                      >
+                        {w > 56 && <span className="clipbar-label">{c.label}</span>}
+
+                        <span
+                          className="handle handle-start"
+                          role="slider"
+                          tabIndex={0}
+                          aria-label={`${c.label} in point`}
+                          aria-valuemin={0}
+                          aria-valuemax={c.end}
+                          aria-valuenow={c.start}
+                          aria-valuetext={clock(c.start)}
+                          onPointerDown={onDragEdge(c.id, 'start')}
+                          onKeyDown={onEdgeKey(c.id, 'start', c.start)}
+                        />
+
+                        <span
+                          className="handle handle-end"
+                          role="slider"
+                          tabIndex={0}
+                          aria-label={`${c.label} out point`}
+                          aria-valuemin={c.start}
+                          aria-valuemax={duration}
+                          aria-valuenow={c.end}
+                          aria-valuetext={clock(c.end)}
+                          onPointerDown={onDragEdge(c.id, 'end')}
+                          onKeyDown={onEdgeKey(c.id, 'end', c.end)}
+                        />
+                      </div>
+                    );
+                  })}
+              </div>
+            </div>
+          ))}
+
+          <i className="playhead" style={{ left: LABEL_W + cursor * scale }} />
         </div>
       </div>
 
-      <div className="legend">
-        <ul className="key" aria-label="Legend">
-          <li>
-            <i className="key-kill" />
-            Kill
-          </li>
-
-          <li>
-            <i className="key-kill key-hs" />
-            Headshot
-          </li>
-
-          <li>
-            <i className="key-chip" />
-            Highlight
-          </li>
-
-          <li>
-            <i className="key-chip key-on" />
-            Added as clip
-          </li>
-        </ul>
-
-        <p>Click a highlight to add or remove it. Drag a clip edge to trim.</p>
-      </div>
+      <VideoTrack />
     </section>
   );
 }

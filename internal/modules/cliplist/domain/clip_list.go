@@ -126,3 +126,10 @@ func (t Transition) validate() error {
 
 	return nil
 }
+
+type Project struct {
+	DemoPath string
+	Clips    int
+	Total    time.Duration
+	SavedAt  time.Time
+}

@@ -25,8 +25,8 @@ const (
 
 	windowWidth     = 1280
 	windowHeight    = 800
-	windowMinWidth  = 600
-	windowMinHeight = 480
+	windowMinWidth  = 960
+	windowMinHeight = 600
 )
 
 func main() {
@@ -88,7 +88,7 @@ func run() error {
 		Height:           windowHeight,
 		MinWidth:         windowMinWidth,
 		MinHeight:        windowMinHeight,
-		BackgroundColour: application.NewRGB(14, 16, 20),
+		BackgroundColour: application.NewRGB(13, 13, 14),
 		URL:              "/",
 	})
 

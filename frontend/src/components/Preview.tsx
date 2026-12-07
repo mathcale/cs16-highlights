@@ -5,8 +5,10 @@ import { debugLog } from '../preview/log';
 import { seekPending, seekPreview } from '../preview/seeker';
 import { PreviewError } from '../preview/support';
 
+import { Icon } from './Icon';
+
 import { clock, clockFine } from '../format';
-import { setCursor, setVolume, useStore } from '../store';
+import { getState, setCursor, setVolume, useStore } from '../store';
 
 type Phase =
   | { name: 'loading'; message: string }
@@ -23,6 +25,7 @@ export function Preview({ duration }: { duration: number }) {
   const cursor = useStore((s) => s.cursor);
   const seeking = useStore((s) => s.seeking);
   const seekProgress = useStore((s) => s.seekProgress);
+  const scrubbing = useStore((s) => s.scrubbing);
   const volume = useStore((s) => s.volume);
 
   const [phase, setPhase] = useState<Phase>({ name: 'loading', message: 'Starting' });
@@ -31,7 +34,7 @@ export function Preview({ duration }: { duration: number }) {
   const [attempt, setAttempt] = useState(0);
 
   const hostRef = useRef<HTMLDivElement>(null);
-  const pendingSeek = useRef<number | null>(null);
+  const pendingSeek = useRef<number | null>(getState().cursor > 0 ? getState().cursor : null);
   const handledSeek = useRef(seek.n);
   const dragging = useRef(false);
 
@@ -154,7 +157,7 @@ export function Preview({ duration }: { duration: number }) {
 
       setPlay(s);
 
-      if (!dragging.current && !s.paused && !seekPending()) {
+      if (!dragging.current && !getState().scrubbing && !s.paused && !seekPending()) {
         setCursor(s.time);
       }
     }, POLL_MS);
@@ -163,7 +166,8 @@ export function Preview({ duration }: { duration: number }) {
   }, [phase.name]);
 
   const length = play && play.length > 0 ? play.length : duration;
-  const shown = scrub ?? (play && play.paused === false && !seeking ? play.time : cursor);
+  const shown =
+    scrub ?? (play && play.paused === false && !seeking && !scrubbing ? play.time : cursor);
   const playing = play !== null && !play.paused && !play.ended;
 
   const commit = useCallback((t: number) => {
@@ -184,73 +188,95 @@ export function Preview({ duration }: { duration: number }) {
     }
   }, []);
 
-  const onKeyDown = (e: React.KeyboardEvent) => {
-    if (!ready || e.altKey || e.ctrlKey || e.metaKey) {
+  useEffect(() => {
+    if (!ready) {
       return;
     }
 
-    if (e.key === ' ') {
-      // A focused button already turns Space into a click.
-      if (e.target instanceof HTMLButtonElement) {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || getState().render.starting) {
         return;
       }
 
-      e.preventDefault();
-      toggle();
-    } else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
-      e.preventDefault();
-      const dir = e.key === 'ArrowLeft' ? -1 : 1;
-      const s = previewEngine.state();
-      const base = s && !s.paused ? s.time : cursor;
-      commit(Math.min(Math.max(0, base + dir * KEY_SEEK_SECONDS), length));
-    }
-  };
+      const target = e.target;
+      if (
+        target instanceof HTMLTextAreaElement ||
+        target instanceof HTMLSelectElement ||
+        (target instanceof HTMLInputElement && !target.hasAttribute('data-transport')) ||
+        (target instanceof HTMLElement && target.isContentEditable)
+      ) {
+        return;
+      }
+
+      if (e.key === ' ') {
+        // A focused button already turns Space into a click.
+        if (target instanceof HTMLButtonElement) {
+          return;
+        }
+
+        e.preventDefault();
+        toggle();
+      } else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+        e.preventDefault();
+        const dir = e.key === 'ArrowLeft' ? -1 : 1;
+        const s = previewEngine.state();
+        const base = s && !s.paused ? s.time : getState().cursor;
+        commit(Math.min(Math.max(0, base + dir * KEY_SEEK_SECONDS), length));
+      }
+    };
+
+    window.addEventListener('keydown', onKey);
+
+    return () => window.removeEventListener('keydown', onKey);
+  }, [ready, toggle, commit, length]);
 
   return (
-    <section className="preview-wrap" aria-label="Preview" tabIndex={0} onKeyDown={onKeyDown}>
-      <div
-        className="preview"
-        ref={hostRef}
-        onClick={(e) => {
-          if (ready && e.target instanceof HTMLCanvasElement) {
-            toggle();
-          }
-        }}
-      >
-        {phase.name === 'loading' && (
-          <div className="preview-body" role="status">
-            <p className="preview-title">Loading preview</p>
-            <p className="preview-sub">{phase.message}</p>
-          </div>
-        )}
+    <section className="viewer" aria-label="Preview">
+      <div className="viewer-stage">
+        <div
+          className="preview"
+          ref={hostRef}
+          onClick={(e) => {
+            if (ready && e.target instanceof HTMLCanvasElement) {
+              toggle();
+            }
+          }}
+        >
+          {phase.name === 'loading' && (
+            <div className="preview-body" role="status">
+              <p className="preview-title">Loading preview</p>
+              <p className="preview-sub">{phase.message}</p>
+            </div>
+          )}
 
-        {ready && seeking && (
-          <div className="preview-seeking" role="status">
-            {seekProgress > 0 && seekProgress < 1
-              ? `Seeking ${Math.round(seekProgress * 100)}%`
-              : 'Seeking...'}
-          </div>
-        )}
+          {ready && seeking && (
+            <div className="preview-seeking" role="status">
+              {seekProgress > 0 && seekProgress < 1
+                ? `Seeking ${Math.round(seekProgress * 100)}%`
+                : 'Seeking...'}
+            </div>
+          )}
 
-        {phase.name === 'error' && (
-          <div className="preview-body" role="alert">
-            <p className="preview-title">The preview could not start</p>
-            <p className="preview-sub preview-error">{phase.message}</p>
+          {phase.name === 'error' && (
+            <div className="preview-body" role="alert">
+              <p className="preview-title">The preview could not start</p>
+              <p className="preview-sub preview-error">{phase.message}</p>
 
-            <button
-              type="button"
-              className="btn"
-              onClick={() =>
-                phase.kind === 'engine' ? location.reload() : setAttempt((a) => a + 1)
-              }
-            >
-              {phase.kind === 'engine' ? 'Reload app' : 'Try again'}
-            </button>
-          </div>
-        )}
+              <button
+                type="button"
+                className="btn"
+                onClick={() =>
+                  phase.kind === 'engine' ? location.reload() : setAttempt((a) => a + 1)
+                }
+              >
+                {phase.kind === 'engine' ? 'Reload app' : 'Try again'}
+              </button>
+            </div>
+          )}
+        </div>
       </div>
 
-      <div className="controlbar">
+      <div className="transport">
         <button
           type="button"
           className="btn btn-icon"
@@ -259,20 +285,17 @@ export function Preview({ duration }: { duration: number }) {
           disabled={!ready}
           onClick={toggle}
         >
-          {playing ? (
-            <svg viewBox="0 0 16 16" aria-hidden="true">
-              <path d="M5 3v10M11 3v10" />
-            </svg>
-          ) : (
-            <svg viewBox="0 0 16 16" aria-hidden="true">
-              <path d="M5 3l8 5-8 5z" />
-            </svg>
-          )}
+          <Icon name={playing ? 'pause' : 'play'} />
         </button>
+
+        <p className="readout" aria-live="off">
+          <span>{clockFine(shown)}</span> / {clock(length)}
+        </p>
 
         <input
           type="range"
-          className="preview-seek"
+          className="range seek"
+          data-transport=""
           aria-label="Seek"
           disabled={!ready}
           min={0}
@@ -280,18 +303,8 @@ export function Preview({ duration }: { duration: number }) {
           step={0.1}
           value={Math.min(shown, length)}
           aria-valuetext={clock(shown)}
-          style={
-            {
-              '--fill': `${Math.min(100, (shown / Math.max(length, 0.1)) * 100)}%`,
-            } as React.CSSProperties
-          }
           onPointerDown={() => (dragging.current = true)}
           onPointerUp={(e) => commit(Number(e.currentTarget.value))}
-          onKeyDown={(e) => {
-            if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
-              e.preventDefault();
-            }
-          }}
           onChange={(e) => {
             const t = Number(e.currentTarget.value);
 
@@ -303,29 +316,22 @@ export function Preview({ duration }: { duration: number }) {
           }}
         />
 
-        <p className="readout" aria-live="off">
-          <span>{clockFine(shown)}</span> / {clock(length)}
-        </p>
-
         <label className="volume" data-tip={`Volume ${Math.round(volume * 100)}%`}>
-          <svg viewBox="0 0 16 16" aria-hidden="true">
-            <path d="M2 6h3l4-3v10l-4-3H2z" />
-            {volume > 0 && <path d="M11 5.5a3.5 3.5 0 0 1 0 5" />}
-            {volume > 0.5 && <path d="M12.5 3.5a6 6 0 0 1 0 9" />}
-          </svg>
+          <Icon name="volume" />
 
           <input
             type="range"
-            className="volume-range"
+            className="range"
             aria-label="Volume"
             min={0}
             max={1}
-            step={0.05}
+            step={0.01}
             value={volume}
             aria-valuetext={`${Math.round(volume * 100)}%`}
-            style={{ '--fill': `${volume * 100}%` } as React.CSSProperties}
             onChange={(e) => setVolume(Number(e.currentTarget.value))}
           />
+
+          <span className="volume-value">{Math.round(volume * 100)}%</span>
         </label>
       </div>
     </section>

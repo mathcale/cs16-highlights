@@ -13,24 +13,16 @@ export function Cancel(jobID: string): $CancellablePromise<void> {
     return $Call.ByID(33076855, jobID);
 }
 
-export function ChooseMusic(): $CancellablePromise<string> {
-    return $Call.ByID(3594919303);
-}
-
 export function ChooseOutput(mapName: string): $CancellablePromise<string> {
     return $Call.ByID(2874932305, mapName);
-}
-
-export function LoadSettings(): $CancellablePromise<$models.RenderSettings> {
-    return $Call.ByID(318606328);
 }
 
 export function OpenFolder(path: string): $CancellablePromise<void> {
     return $Call.ByID(1719510173, path);
 }
 
-export function SaveSettings(settings: $models.RenderSettings): $CancellablePromise<void> {
-    return $Call.ByID(414421873, settings);
+export function OpenVideo(path: string): $CancellablePromise<void> {
+    return $Call.ByID(2544741164, path);
 }
 
 export function Start(req: $models.RenderRequest): $CancellablePromise<string> {

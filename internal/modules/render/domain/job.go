@@ -5,9 +5,6 @@ package domain
 import (
 	"fmt"
 	"math"
-	"path/filepath"
-	"slices"
-	"strings"
 	"time"
 )
 
@@ -66,42 +63,7 @@ type Output struct {
 	FPS    int
 }
 
-const (
-	DefaultMusicVolume = 0.35
-	DefaultGameVolume  = 1.0
-)
-
-var MusicExtensions = []string{".mp3", ".ogg", ".flac", ".wav", ".m4a", ".opus"}
-
-type Music struct {
-	Path        string
-	Volume      float64
-	StartOffset time.Duration
-}
-
-func (m Music) Gain() float64 {
-	if m.Volume == 0 {
-		return DefaultMusicVolume
-	}
-
-	return m.Volume
-}
-
-func (m Music) validate() error {
-	switch {
-	case m.Path == "":
-		return fmt.Errorf("%w: empty path", ErrInvalidMusic)
-	case !slices.Contains(MusicExtensions, strings.ToLower(filepath.Ext(m.Path))):
-		return fmt.Errorf("%w: %q is not one of %s", ErrInvalidMusic, filepath.Ext(m.Path),
-			strings.Join(MusicExtensions, ", "))
-	case m.Volume < 0 || m.Volume > 1:
-		return fmt.Errorf("%w: volume %g outside 0-1", ErrInvalidMusic, m.Volume)
-	case m.StartOffset < 0:
-		return fmt.Errorf("%w: negative start offset %s", ErrInvalidMusic, m.StartOffset)
-	}
-
-	return nil
-}
+const DefaultGameVolume = 1.0
 
 type Job struct {
 	Demo        string
@@ -109,7 +71,6 @@ type Job struct {
 	Transitions []Transition
 	Output      Output
 	GameVolume  float64
-	Music       *Music
 }
 
 func (j Job) GameGain() float64 {
@@ -164,12 +125,6 @@ func (j Job) Validate() error {
 
 	if j.GameVolume < 0 || j.GameVolume > 1 {
 		return fmt.Errorf("%w: game volume %g outside 0-1", ErrInvalidJob, j.GameVolume)
-	}
-
-	if j.Music != nil {
-		if err := j.Music.validate(); err != nil {
-			return err
-		}
 	}
 
 	return j.Output.validate()

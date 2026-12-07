@@ -73,6 +73,14 @@ export interface PlayerDTO {
     "team": string;
 }
 
+export interface ProjectDTO {
+    "demoPath": string;
+    "clips": number;
+    "totalSeconds": number;
+    "savedAt": number;
+    "missing": boolean;
+}
+
 export interface RenderCancelled {
     "jobID": string;
 }
@@ -104,14 +112,7 @@ export interface RenderRequest {
     "clips": ClipDTO[] | null;
     "preset": string;
     "output": string;
-    "musicPath": string;
-    "musicVolume": number;
     "gameVolume": number;
-}
-
-export interface RenderSettings {
-    "musicPath": string;
-    "musicVolume": number;
 }
 
 export interface RoundDTO {

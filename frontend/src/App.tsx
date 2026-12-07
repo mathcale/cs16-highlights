@@ -1,20 +1,20 @@
 import { useEffect } from 'react';
 
-import { Library } from './components/Library';
-import { DemoView } from './components/DemoView';
-import { TopBar } from './components/TopBar';
+import { Editor } from './components/Editor';
+import { Home } from './components/Home';
+import { RenderScreen } from './components/RenderScreen';
 import { Tooltips } from './components/Tooltips';
 
-import { init, setDrawer, useStore } from './store';
+import { getState, init, useStore } from './store';
 
-function PlaygroundLink() {
+function PlaygroundLink({ showLink }: { showLink: boolean }) {
   useEffect(() => {
     if (new URLSearchParams(window.location.search).has('playground')) {
       window.location.replace('/playground.html');
     }
 
     const onKey = (e: KeyboardEvent) => {
-      if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === 'p') {
+      if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === 'p' && getState().view !== 'render') {
         e.preventDefault();
 
         window.location.assign('/playground.html');
@@ -26,63 +26,44 @@ function PlaygroundLink() {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  if (!import.meta.env.DEV) {
+  if (!import.meta.env.DEV || !showLink) {
     return null;
   }
 
   return (
-    <a
-      href="/playground.html"
-      style={{
-        position: 'fixed',
-        right: 6,
-        bottom: 4,
-        zIndex: 5,
-        color: 'var(--ink-3)',
-        fontSize: 11,
-        opacity: 0.5,
-      }}
-    >
+    <a href="/playground.html" className="playground-link">
       layout playground
     </a>
   );
 }
 
 export function App() {
-  const drawerOpen = useStore((s) => s.drawerOpen);
+  const view = useStore((s) => s.view);
 
   useEffect(() => {
     void init();
   }, []);
 
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setDrawer(false);
+    const onMenu = (e: MouseEvent) => {
+      if (!(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement)) {
+        e.preventDefault();
       }
     };
 
-    window.addEventListener('keydown', onKey);
+    window.addEventListener('contextmenu', onMenu);
 
-    return () => window.removeEventListener('keydown', onKey);
+    return () => window.removeEventListener('contextmenu', onMenu);
   }, []);
 
   return (
-    <div className="app" data-drawer={drawerOpen}>
-      <TopBar />
-      <Library />
+    <div className="app" data-view={view}>
+      {view === 'home' && <Home />}
+      {view === 'editor' && <Editor />}
+      {view === 'render' && <RenderScreen />}
 
-      <button
-        type="button"
-        className="scrim"
-        aria-label="Close library"
-        tabIndex={-1}
-        onClick={() => setDrawer(false)}
-      />
-
-      <DemoView />
       <Tooltips />
-      <PlaygroundLink />
+      {view !== 'render' && <PlaygroundLink showLink={view === 'home'} />}
     </div>
   );
 }

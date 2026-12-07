@@ -398,13 +398,10 @@ func (s *RenderSuite) TestValidation() {
 	}
 }
 
-func (s *RenderSuite) TestMusic() {
-	s.Run("should hand the music and the game volume to the composer", func() {
+func (s *RenderSuite) TestGameVolume() {
+	s.Run("should hand the game volume to the composer", func() {
 		s.SetupTest()
-		track := filepath.Join(s.dir, "song.mp3")
-		s.Require().NoError(os.WriteFile(track, []byte("x"), 0o600))
 		s.job.GameVolume = 0.8
-		s.job.Music = &domain.Music{Path: track, Volume: 0.5, StartOffset: 2 * time.Second}
 		s.session.On("Capture", mock.Anything, mock.Anything).
 			Run(s.writeDest).Return(nil).Twice()
 		s.composer.On("Compose", mock.Anything, mock.Anything).
@@ -418,7 +415,7 @@ func (s *RenderSuite) TestMusic() {
 		s.Require().NoError(err)
 		s.composer.AssertCalled(s.T(), "Compose", mock.Anything, mock.MatchedBy(
 			func(r port.ComposeRequest) bool {
-				return r.GameVolume == 0.8 && r.Music == s.job.Music
+				return r.GameVolume == 0.8
 			}))
 	})
 
@@ -435,29 +432,6 @@ func (s *RenderSuite) TestMusic() {
 		s.Require().NoError(s.uc.Execute(context.Background(), RenderInput{Job: s.job}))
 
 		s.composer.AssertCalled(s.T(), "Compose", mock.Anything, mock.MatchedBy(
-			func(r port.ComposeRequest) bool { return r.GameVolume == 1 && r.Music == nil }))
-	})
-
-	s.Run("should refuse music that is not on disk before any work", func() {
-		s.SetupTest()
-		s.job.Music = &domain.Music{Path: filepath.Join(s.dir, "missing.mp3")}
-
-		err := s.uc.Execute(context.Background(), RenderInput{Job: s.job})
-
-		s.Require().ErrorIs(err, domain.ErrInvalidMusic)
-		s.Equal(apperror.KindInvalid, apperror.KindOf(err))
-		s.session.AssertNotCalled(s.T(), "Capture", mock.Anything, mock.Anything)
-		s.NoDirExists(filepath.Join(s.dir, "out"))
-	})
-
-	s.Run("should refuse a folder named like a track", func() {
-		s.SetupTest()
-		folder := filepath.Join(s.dir, "dir.mp3")
-		s.Require().NoError(os.Mkdir(folder, 0o750))
-		s.job.Music = &domain.Music{Path: folder}
-
-		err := s.uc.Execute(context.Background(), RenderInput{Job: s.job})
-
-		s.Require().ErrorIs(err, domain.ErrInvalidMusic)
+			func(r port.ComposeRequest) bool { return r.GameVolume == 1 }))
 	})
 }

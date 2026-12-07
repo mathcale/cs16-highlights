@@ -102,13 +102,6 @@ func (o OutputPaths) job(req RenderRequest, now time.Time) (domain.Job, error) {
 		},
 		GameVolume: req.GameVolume,
 	}
-	if req.MusicPath != "" {
-		if !exists(req.MusicPath) {
-			return domain.Job{}, fmt.Errorf("the music file %q does not exist", req.MusicPath)
-		}
-
-		job.Music = &domain.Music{Path: req.MusicPath, Volume: req.MusicVolume}
-	}
 
 	for i, c := range req.Clips {
 		job.Clips = append(job.Clips, domain.Clip{Start: duration(c.Start), End: duration(c.End)})

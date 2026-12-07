@@ -12,11 +12,13 @@ import type {
   ClipDTO,
   DemoSummary,
   HighlightDTO,
+  ProjectDTO,
   RenderProgress,
 } from '../bindings/github.com/mathcale/cs16-highlights/cmd/cs16hl-app/models';
 
 export type Clip = ClipDTO;
 export type Highlight = HighlightDTO;
+export type Project = ProjectDTO;
 
 export type Transition = { id: string; label: string };
 
@@ -40,8 +42,10 @@ const DEFAULT_TRANSITION_SECONDS = 0.5;
 const MANUAL_CLIP_SECONDS = 10;
 const MIN_CLIP_SECONDS = 0.5;
 const SAVE_DELAY_MS = 600;
-const DEFAULT_MUSIC_VOLUME = 0.35;
-const MUSIC_SAVE_DELAY_MS = 400;
+const VIEW_SAVE_DELAY_MS = 400;
+
+export type View = 'home' | 'editor' | 'render';
+export type HomeTab = 'projects' | 'demos';
 
 export type AnalysisState =
   | { status: 'idle' }
@@ -50,15 +54,15 @@ export type AnalysisState =
   | { status: 'ready'; result: AnalysisResult };
 
 export type SaveStatus = 'idle' | 'saving' | 'saved' | 'error';
+export type ProjectsStatus = 'loading' | 'ready' | 'error';
 
-export type JobState = 'queued' | 'rendering' | 'done' | 'failed' | 'cancelled';
+export type JobState = 'starting' | 'queued' | 'rendering' | 'done' | 'failed' | 'cancelled';
 
 export type RenderJob = {
   id: string;
-  demo: string;
-  map: string;
   output: string;
-  clips: number;
+  map: string;
+  segments: number[];
   state: JobState;
   progress: RenderProgress | null;
   message: string;
@@ -67,65 +71,100 @@ export type RenderJob = {
 
 export type RenderUi = { starting: boolean; notice: string };
 
-export type Music = { path: string; volume: number };
-
 type State = {
+  view: View;
+  homeTab: HomeTab;
   dir: string;
   demos: DemoSummary[];
   scanning: boolean;
   scanError: string;
-  filter: string;
-  drawerOpen: boolean;
+  projects: Project[];
+  projectsStatus: ProjectsStatus;
+  projectsError: string;
   selectedPath: string | null;
   analysis: AnalysisState;
+  clipsError: string;
   matchIndex: number;
   player: string;
   clips: Clip[];
   saveStatus: SaveStatus;
+  selectedClipId: string | null;
+  selectedHighlightId: string | null;
+  cutSelected: boolean;
   cursor: number;
   seek: { time: number; n: number };
-  zoom: number;
   preset: string;
   seeking: boolean;
   seekProgress: number;
+  scrubbing: boolean;
   volume: number;
   render: RenderUi;
-  queue: RenderJob[];
-  music: Music;
+  job: RenderJob | null;
 };
 
-const VOLUME_KEY = 'cs16hl.previewVolume';
-const DEFAULT_VOLUME = 0.5;
+// The first version of the preview defaulted to 50%, which was far too loud, so the stored
+// value moved to a new key and old ones are ignored.
+const VOLUME_KEY = 'cs16hl.previewVolume.v2';
+const DEFAULT_VOLUME = 0.05;
+const VIEW_KEY = 'cs16hl.project.';
 
 function loadVolume(): number {
-  const v = Number(localStorage.getItem(VOLUME_KEY));
+  const raw = localStorage.getItem(VOLUME_KEY);
+  const v = Number(raw);
 
-  return localStorage.getItem(VOLUME_KEY) !== null && v >= 0 && v <= 1 ? v : DEFAULT_VOLUME;
+  return raw !== null && v >= 0 && v <= 1 ? v : DEFAULT_VOLUME;
+}
+
+type SavedView = { match: number; player: string; cursor: number };
+
+function loadView(path: string): SavedView {
+  const none: SavedView = { match: 0, player: '', cursor: 0 };
+
+  try {
+    const raw = JSON.parse(localStorage.getItem(VIEW_KEY + path) ?? 'null') as Partial<SavedView>;
+    if (!raw) {
+      return none;
+    }
+
+    return {
+      match: Number.isInteger(raw.match) && (raw.match as number) >= 0 ? (raw.match as number) : 0,
+      player: typeof raw.player === 'string' ? raw.player : '',
+      cursor: typeof raw.cursor === 'number' && raw.cursor >= 0 ? raw.cursor : 0,
+    };
+  } catch {
+    return none;
+  }
 }
 
 let state: State = {
+  view: 'home',
+  homeTab: 'projects',
   dir: '',
   demos: [],
   scanning: false,
   scanError: '',
-  filter: '',
-  drawerOpen: false,
+  projects: [],
+  projectsStatus: 'loading',
+  projectsError: '',
   selectedPath: null,
   analysis: { status: 'idle' },
+  clipsError: '',
   matchIndex: 0,
   player: '',
   clips: [],
   saveStatus: 'idle',
+  selectedClipId: null,
+  selectedHighlightId: null,
+  cutSelected: false,
   cursor: 0,
   seek: { time: 0, n: 0 },
-  zoom: 1,
   preset: PRESETS[0].id,
   seeking: false,
   seekProgress: 0,
+  scrubbing: false,
   volume: loadVolume(),
   render: { starting: false, notice: '' },
-  queue: [],
-  music: { path: '', volume: DEFAULT_MUSIC_VOLUME },
+  job: null,
 };
 
 const listeners = new Set<() => void>();
@@ -153,12 +192,46 @@ function message(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
 }
 
+export function fileName(path: string): string {
+  return path.split(/[\\/]/).pop() || path;
+}
+
+let viewTimer: ReturnType<typeof setTimeout> | undefined;
+
+function writeView() {
+  clearTimeout(viewTimer);
+
+  if (!state.selectedPath || state.analysis.status !== 'ready') {
+    return;
+  }
+
+  const saved: SavedView = {
+    match: state.matchIndex,
+    player: state.player,
+    cursor: Math.round(state.cursor * 10) / 10,
+  };
+
+  try {
+    localStorage.setItem(VIEW_KEY + state.selectedPath, JSON.stringify(saved));
+  } catch {}
+}
+
+function persistView() {
+  clearTimeout(viewTimer);
+  viewTimer = setTimeout(writeView, VIEW_SAVE_DELAY_MS);
+}
+
 export async function init() {
   installRenderEvents();
-  void loadMusic();
+  window.addEventListener('beforeunload', writeView);
+
   const dir = await LibraryService.DefaultDir();
   set({ dir });
   await scan(dir);
+
+  if (state.view === 'home' && state.projectsStatus === 'ready' && state.projects.length === 0) {
+    set({ homeTab: 'demos' });
+  }
 }
 
 export async function scan(dir: string = state.dir) {
@@ -170,6 +243,35 @@ export async function scan(dir: string = state.dir) {
   } catch (err) {
     set({ demos: [], scanning: false, scanError: message(err) });
   }
+
+  await refreshProjects();
+}
+
+let projectsLoading: Promise<void> = Promise.resolve();
+
+export function refreshProjects(): Promise<void> {
+  const run = async () => {
+    try {
+      const projects = (await ClipService.Projects(state.demos.map((d) => d.path))) ?? [];
+      set({ projects, projectsStatus: 'ready', projectsError: '' });
+    } catch (err) {
+      set({ projectsStatus: 'error', projectsError: message(err) });
+    }
+  };
+
+  projectsLoading = run();
+
+  return projectsLoading;
+}
+
+export async function removeProject(demoPath: string) {
+  await ClipService.DeleteProject(demoPath);
+
+  try {
+    localStorage.removeItem(VIEW_KEY + demoPath);
+  } catch {}
+
+  await refreshProjects();
 }
 
 export async function chooseFolder() {
@@ -194,11 +296,11 @@ export async function chooseDemo() {
   }
 }
 
-export const setFilter = (filter: string) => set({ filter });
-export const setDrawer = (drawerOpen: boolean) => set({ drawerOpen });
+export const setHomeTab = (homeTab: HomeTab) => set({ homeTab });
 export const setPreset = (preset: string) => set({ preset });
 export const setSeeking = (seeking: boolean) => set({ seeking, seekProgress: 0 });
 export const setSeekProgress = (seekProgress: number) => set({ seekProgress });
+export const setScrubbing = (scrubbing: boolean) => set({ scrubbing });
 
 export function setVolume(volume: number) {
   const v = Math.min(1, Math.max(0, volume));
@@ -206,42 +308,173 @@ export function setVolume(volume: number) {
   set({ volume: v });
 }
 
-export const setCursor = (cursor: number) => set({ cursor });
-export const requestSeek = (time: number) =>
-  set({ cursor: time, seek: { time, n: state.seek.n + 1 } });
-export const setZoom = (zoom: number) => set({ zoom: Math.min(16, Math.max(1, zoom)) });
+export function setCursor(cursor: number) {
+  set({ cursor });
+  persistView();
+}
 
-export async function openDemo(path: string) {
-  await flushSave();
+export function requestSeek(time: number) {
+  set({ cursor: time, seek: { time, n: state.seek.n + 1 } });
+  persistView();
+}
+
+export function selectClip(id: string | null, cut = false) {
+  const clip = state.clips.find((c) => c.id === id);
   set({
-    selectedPath: path,
-    drawerOpen: false,
-    analysis: { status: 'loading' },
+    selectedClipId: clip ? clip.id : null,
+    selectedHighlightId: clip && clip.source !== 'manual' ? clip.source : null,
+    cutSelected: clip !== undefined && cut,
+  });
+}
+
+export function selectHighlight(id: string | null) {
+  const clipId = id === null ? undefined : state.clips.find((c) => c.source === id)?.id;
+  set({ selectedHighlightId: id, selectedClipId: clipId ?? null, cutSelected: false });
+}
+
+function resetProject(patch: Partial<State>) {
+  set({
+    selectedPath: null,
+    analysis: { status: 'idle' },
+    clipsError: '',
     clips: [],
     saveStatus: 'idle',
     matchIndex: 0,
     player: '',
     cursor: 0,
-    seek: { time: 0, n: state.seek.n + 1 },
-    zoom: 1,
+    selectedClipId: null,
+    selectedHighlightId: null,
+    cutSelected: false,
+    seeking: false,
+    scrubbing: false,
+    ...patch,
+  });
+}
+
+export async function openDemo(path: string) {
+  await flushSave();
+  const saved = loadView(path);
+  resetProject({
+    view: 'editor',
+    selectedPath: path,
+    analysis: { status: 'loading' },
+    matchIndex: saved.match,
+    player: saved.player,
+    cursor: saved.cursor,
+    seek: { time: saved.cursor, n: state.seek.n + 1 },
+    render: { starting: false, notice: '' },
+    job: null,
   });
 
-  const [analysis, clips] = await Promise.allSettled([
-    AnalysisService.Analyze(path, ''),
-    ClipService.Load(path, 0),
+  const stale = () => state.selectedPath !== path;
+  let player = saved.player;
+  let matchIndex = saved.match;
+  const [first, firstList] = await Promise.all([
+    settle(AnalysisService.Analyze(path, player)),
+    settle(ClipService.Load(path, matchIndex)),
   ]);
 
-  if (state.selectedPath !== path) {
+  if (stale()) {
     return;
   }
 
+  let analysis = first;
+  let list = firstList;
+
+  if (analysis.status === 'rejected' && player !== '') {
+    player = '';
+    analysis = await settle(AnalysisService.Analyze(path, ''));
+
+    if (stale()) {
+      return;
+    }
+  }
+
+  if (
+    analysis.status === 'fulfilled' &&
+    matchIndex !== 0 &&
+    matchIndex >= (analysis.value.matches ?? []).length
+  ) {
+    matchIndex = 0;
+    list = await settle(ClipService.Load(path, 0));
+
+    if (stale()) {
+      return;
+    }
+  }
+
+  const cursor =
+    analysis.status === 'fulfilled'
+      ? Math.min(state.cursor, matchDuration(analysis.value, matchIndex))
+      : state.cursor;
+
   set({
+    player,
+    matchIndex,
+    cursor,
     analysis:
       analysis.status === 'fulfilled'
         ? { status: 'ready', result: analysis.value }
         : { status: 'error', message: message(analysis.reason) },
-    clips: clips.status === 'fulfilled' ? (clips.value.clips ?? []) : [],
+    clips: list.status === 'fulfilled' ? (list.value.clips ?? []) : [],
+    clipsError: list.status === 'fulfilled' ? '' : message(list.reason),
   });
+
+  if (list.status === 'fulfilled' && analysis.status === 'fulfilled') {
+    await createProject(path, matchIndex);
+  }
+}
+
+function settle<T>(p: Promise<T>): Promise<PromiseSettledResult<T>> {
+  return Promise.allSettled([p]).then((r) => r[0]);
+}
+
+function matchDuration(result: AnalysisResult, index: number): number {
+  const matches = result.matches ?? [];
+
+  return matches[Math.min(index, matches.length - 1)]?.durationSeconds ?? 0;
+}
+
+// A project exists from the moment its demo is opened. Only a clip list that loaded fine and
+// belongs to a demo without a project is written, so an unreadable list is never overwritten.
+async function createProject(path: string, match: number) {
+  await projectsLoading;
+
+  if (state.projectsStatus !== 'ready' || state.projects.some((p) => p.demoPath === path)) {
+    return;
+  }
+
+  try {
+    await ClipService.Save(path, match, { clips: [] });
+  } catch {}
+}
+
+export async function reloadClips() {
+  const path = state.selectedPath;
+  if (!path) {
+    return;
+  }
+
+  const match = state.matchIndex;
+
+  try {
+    const list = await ClipService.Load(path, match);
+
+    if (state.selectedPath === path && state.matchIndex === match) {
+      set({ clips: list.clips ?? [], clipsError: '' });
+    }
+  } catch (err) {
+    if (state.selectedPath === path && state.matchIndex === match) {
+      set({ clipsError: message(err) });
+    }
+  }
+}
+
+export async function goHome(tab: HomeTab = 'projects') {
+  await flushSave();
+  writeView();
+  resetProject({ view: 'home', homeTab: tab, job: null, render: { starting: false, notice: '' } });
+  void refreshProjects();
 }
 
 export async function setPlayer(slot: string) {
@@ -251,6 +484,7 @@ export async function setPlayer(slot: string) {
   }
 
   set({ player: slot });
+  persistView();
 
   try {
     const result = await AnalysisService.Analyze(path, slot);
@@ -273,41 +507,37 @@ export async function setMatch(matchIndex: number) {
   set({
     matchIndex,
     clips: [],
+    clipsError: '',
     saveStatus: 'idle',
     cursor: 0,
     seek: { time: 0, n: state.seek.n + 1 },
-    zoom: 1,
+    selectedClipId: null,
+    selectedHighlightId: null,
+    cutSelected: false,
   });
-
-  try {
-    const list = await ClipService.Load(path, matchIndex);
-
-    if (state.selectedPath === path && state.matchIndex === matchIndex) {
-      set({ clips: list.clips ?? [] });
-    }
-  } catch {
-    if (state.selectedPath === path && state.matchIndex === matchIndex) {
-      set({ saveStatus: 'error' });
-    }
-  }
+  persistView();
+  await reloadClips();
 }
 
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
 let pending: { path: string; match: number; clips: Clip[] } | null = null;
 
-function changeClips(clips: Clip[]) {
-  set({ clips, saveStatus: 'saving' });
+function editable(): boolean {
+  return state.selectedPath !== null && state.analysis.status === 'ready' && !state.clipsError;
+}
 
-  if (!state.selectedPath) {
+function changeClips(clips: Clip[]) {
+  if (!editable() || !state.selectedPath) {
     return;
   }
 
+  set({ clips, saveStatus: 'saving' });
   pending = { path: state.selectedPath, match: state.matchIndex, clips };
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => void flushSave(), SAVE_DELAY_MS);
 }
 
-async function flushSave() {
+export async function flushSave() {
   clearTimeout(saveTimer);
   const job = pending;
   pending = null;
@@ -358,13 +588,14 @@ export function toggleHighlight(h: Highlight, at: number = performance.now()) {
 
   const id = highlightClipId(h);
   if (state.clips.some((c) => c.id === id)) {
-    changeClips(state.clips.filter((c) => c.id !== id));
+    removeClip(id);
 
     return;
   }
 
   const clip = newClip({ id, start: h.start, end: h.end, label: h.title, source: h.id });
   changeClips([...state.clips, clip]);
+  set({ selectedClipId: id, selectedHighlightId: h.id, cutSelected: false });
 }
 
 export function addManualClip(duration: number, at: number = performance.now()) {
@@ -379,22 +610,37 @@ export function addManualClip(duration: number, at: number = performance.now()) 
     ...state.clips,
     newClip({ id, start, end, label: 'Manual clip', source: 'manual' }),
   ]);
+  set({ selectedClipId: id, selectedHighlightId: null, cutSelected: false });
 }
 
 export function removeClip(id: string) {
   changeClips(state.clips.filter((c) => c.id !== id));
+
+  if (state.selectedClipId === id) {
+    set({ selectedClipId: null, cutSelected: false });
+  }
 }
 
 export function moveClip(id: string, delta: -1 | 1) {
   const i = state.clips.findIndex((c) => c.id === id);
-  const j = i + delta;
-  if (i < 0 || j < 0 || j >= state.clips.length) {
+
+  reorderClip(id, i + delta);
+}
+
+export function reorderClip(id: string, to: number) {
+  const from = state.clips.findIndex((c) => c.id === id);
+  if (from < 0 || to < 0 || to >= state.clips.length || to === from) {
     return;
   }
 
   const clips = [...state.clips];
-  [clips[i], clips[j]] = [clips[j], clips[i]];
+  const [clip] = clips.splice(from, 1);
+  clips.splice(to, 0, clip);
   changeClips(clips);
+}
+
+export function setClipLabel(id: string, label: string) {
+  changeClips(state.clips.map((c) => (c.id === id ? { ...c, label } : c)));
 }
 
 export function setClipRange(id: string, patch: { start?: number; end?: number }, max: number) {
@@ -449,55 +695,16 @@ export function currentMap(): string {
   return matches[Math.min(state.matchIndex, matches.length - 1)]?.map ?? '';
 }
 
-export const isActive = (j: RenderJob) => j.state === 'queued' || j.state === 'rendering';
-
-async function loadMusic() {
-  try {
-    const saved = await RenderService.LoadSettings();
-    set({ music: { path: saved.musicPath, volume: saved.musicVolume || DEFAULT_MUSIC_VOLUME } });
-  } catch {}
-}
-
-let musicSaveTimer: number | undefined;
-
-function saveMusic() {
-  window.clearTimeout(musicSaveTimer);
-  musicSaveTimer = window.setTimeout(() => {
-    const { path, volume } = state.music;
-    RenderService.SaveSettings({ musicPath: path, musicVolume: volume }).catch(() => {});
-  }, MUSIC_SAVE_DELAY_MS);
-}
-
-export async function chooseMusic() {
-  try {
-    const path = await RenderService.ChooseMusic();
-    if (!path) {
-      return;
-    }
-
-    set({ music: { ...state.music, path }, render: { ...state.render, notice: '' } });
-    saveMusic();
-  } catch (err) {
-    set({ render: { ...state.render, notice: message(err) } });
-  }
-}
-
-export function clearMusic() {
-  set({ music: { ...state.music, path: '' } });
-  saveMusic();
-}
-
-export function setMusicVolume(volume: number) {
-  set({ music: { ...state.music, volume } });
-  saveMusic();
-}
-
 function setRender(patch: Partial<RenderUi>) {
   set({ render: { ...state.render, ...patch } });
 }
 
-export async function startRender(output?: string) {
-  const { selectedPath, clips, preset, music } = state;
+export function dismissNotice() {
+  setRender({ notice: '' });
+}
+
+export async function startRender() {
+  const { selectedPath, clips } = state;
   if (!selectedPath || clips.length === 0 || state.render.starting) {
     return;
   }
@@ -505,45 +712,98 @@ export async function startRender(output?: string) {
   setRender({ starting: true, notice: '' });
 
   try {
-    const map = currentMap();
-    const path = output ?? (await RenderService.ChooseOutput(map));
+    const path = await RenderService.ChooseOutput(currentMap());
     if (!path) {
       setRender({ starting: false });
 
       return;
     }
 
-    const id = await RenderService.Start({
-      demo: selectedPath,
-      map,
-      clips,
-      preset,
-      output: path,
-      musicPath: music.path,
-      musicVolume: music.volume,
-      gameVolume: 0,
-    });
-
-    addJob({
-      id,
-      demo: selectedPath.split('/').pop() ?? selectedPath,
-      map,
-      output: path,
-      clips: clips.length,
-      state: 'queued',
-      progress: null,
-      message: '',
-      cancelling: false,
-    });
-
+    await begin(path);
     setRender({ starting: false });
   } catch (err) {
     setRender({ starting: false, notice: message(err) });
   }
 }
 
+export async function retryRender() {
+  const job = state.job;
+  if (!job) {
+    return;
+  }
+
+  set({
+    job: { ...job, id: '', state: 'starting', progress: null, message: '', cancelling: false },
+  });
+
+  try {
+    await begin(job.output);
+  } catch (err) {
+    set({ job: { ...job, id: '', state: 'failed', message: message(err), cancelling: false } });
+  }
+}
+
+async function begin(output: string) {
+  const { selectedPath, clips, preset } = state;
+  if (!selectedPath) {
+    return;
+  }
+
+  const map = currentMap();
+  const id = await RenderService.Start({
+    demo: selectedPath,
+    map,
+    clips,
+    preset,
+    output,
+    gameVolume: 0,
+  });
+
+  const job: RenderJob = {
+    id,
+    output,
+    map,
+    segments: clips.map((c) => c.end - c.start),
+    state: 'queued',
+    progress: null,
+    message: '',
+    cancelling: false,
+  };
+
+  const seen = takeEarly(id);
+  if (seen?.state === 'cancelled') {
+    set({ view: 'editor', job: null });
+
+    return;
+  }
+
+  set({ view: 'render', job: seen && applicable(job, seen) ? { ...job, ...seen } : job });
+}
+
+export function backToEditor() {
+  set({ view: 'editor', job: null });
+}
+
+export function cancelRender() {
+  const job = state.job;
+  if (!job || job.cancelling || job.id === '' || isTerminal(job)) {
+    return;
+  }
+
+  set({ job: { ...job, cancelling: true } });
+  void RenderService.Cancel(job.id).catch(() => {});
+}
+
+export function openVideo(path: string) {
+  RenderService.OpenVideo(path).catch((err: unknown) => setRender({ notice: message(err) }));
+}
+
+export function openRenderFolder(path: string) {
+  RenderService.OpenFolder(path).catch((err: unknown) => setRender({ notice: message(err) }));
+}
+
 // Events can arrive before Start has returned the job id; their effect is kept and applied
-// when the job is added. Only the most recent maxEarly unknown ids are kept.
+// when the job is created. Only the most recent maxEarly unknown ids are kept.
 const maxEarly = 50;
 const early = new Map<string, Partial<RenderJob>>();
 
@@ -558,16 +818,16 @@ function applicable(current: Pick<RenderJob, 'state'>, patch: Partial<RenderJob>
   return !(current.state === 'rendering' && patch.state === 'queued');
 }
 
-function addJob(job: RenderJob) {
-  const pending = early.get(job.id);
-  early.delete(job.id);
-  const merged = pending && applicable(job, pending) ? { ...job, ...pending } : job;
-  set({ queue: [...state.queue, merged] });
+function takeEarly(id: string): Partial<RenderJob> | undefined {
+  const found = early.get(id);
+  early.delete(id);
+
+  return found;
 }
 
 function patchJob(id: string, patch: Partial<RenderJob>) {
-  const job = state.queue.find((j) => j.id === id);
-  if (!job) {
+  const job = state.job;
+  if (!job || job.id !== id) {
     const prev = early.get(id);
     if (prev && !applicable(prev as Pick<RenderJob, 'state'>, patch)) {
       return;
@@ -587,29 +847,13 @@ function patchJob(id: string, patch: Partial<RenderJob>) {
     return;
   }
 
-  set({ queue: state.queue.map((j) => (j.id === id ? { ...j, ...patch } : j)) });
-}
+  if (patch.state === 'cancelled') {
+    set({ view: 'editor', job: null });
 
-export function cancelJob(id: string) {
-  const job = state.queue.find((j) => j.id === id);
-  if (!job || !isActive(job) || job.cancelling) {
     return;
   }
 
-  patchJob(id, { cancelling: true });
-  void RenderService.Cancel(id);
-}
-
-export function clearFinished() {
-  set({ queue: state.queue.filter(isActive) });
-}
-
-export function dismissNotice() {
-  setRender({ notice: '' });
-}
-
-export function openRenderFolder(path: string) {
-  RenderService.OpenFolder(path).catch((err: unknown) => setRender({ notice: message(err) }));
+  set({ job: { ...job, ...patch } });
 }
 
 let renderEventsInstalled = false;

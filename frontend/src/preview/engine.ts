@@ -24,6 +24,8 @@ export type PlayState = {
 
 export type SeekSession = { paused: boolean; length: number };
 
+export type CaptureSession = { paused: boolean; time: number };
+
 export type LoadOptions = {
   path: string;
   onProgress: (message: string) => void;
@@ -62,8 +64,10 @@ class PreviewEngine {
   private menuUp = false;
   private volume = 1;
   private seekSession: SeekSession | null = null;
+  private captureSession: CaptureSession | null = null;
 
   constructor() {
+    this.keepDrawingBuffer();
     this.canvas.width = 1280;
     this.canvas.height = 720;
     this.canvas.className = 'preview-canvas';
@@ -72,6 +76,23 @@ class PreviewEngine {
 
   get path(): string {
     return this.loadedPath;
+  }
+
+  // The engine asks for a WebGL context without preserveDrawingBuffer, so the canvas reads back
+  // black once the frame has been presented. Forcing it on lets a frame be copied at any time.
+  // The engine wraps canvas.getContext when it creates its context, so this has to be in place
+  // before boot.
+  private keepDrawingBuffer() {
+    const original = this.canvas.getContext.bind(this.canvas) as (
+      type: string,
+      attrs?: WebGLContextAttributes,
+    ) => RenderingContext | null;
+
+    this.canvas.getContext = ((type: string, attrs?: WebGLContextAttributes) =>
+      original(
+        type,
+        type === 'webgl2' || type === 'webgl' ? { ...attrs, preserveDrawingBuffer: true } : attrs,
+      )) as HTMLCanvasElement['getContext'];
   }
 
   state(): PlayState | null {
@@ -269,14 +290,44 @@ class PreviewEngine {
       }
     } finally {
       const pause = session.paused ? 'demo_pause 1; ' : '';
-      this.xash?.Cmd_ExecuteString(`${pause}sys_timescale 1; volume ${this.volume.toFixed(2)}`);
+      this.xash?.Cmd_ExecuteString(`${pause}sys_timescale 1; volume ${this.seekVolume()}`);
     }
+  }
+
+  // A capture records the demo playing in real time, silently. It keeps the sound muted across
+  // the seeks it makes and hands back the state the user had when it began.
+  beginCapture(): CaptureSession | null {
+    const s = this.state();
+    if (!s || this.captureSession) {
+      return null;
+    }
+
+    this.captureSession = { paused: s.paused, time: s.time };
+    this.xash?.Cmd_ExecuteString('volume 0');
+
+    return this.captureSession;
+  }
+
+  endCapture() {
+    if (!this.captureSession) {
+      return;
+    }
+
+    this.captureSession = null;
+
+    if (!this.seekSession) {
+      this.xash?.Cmd_ExecuteString(`volume ${this.volume.toFixed(2)}`);
+    }
+  }
+
+  private seekVolume(): string {
+    return this.captureSession ? '0' : this.volume.toFixed(2);
   }
 
   setVolume(volume: number) {
     this.volume = volume;
 
-    if (!this.seekSession) {
+    if (!this.seekSession && !this.captureSession) {
       this.xash?.Cmd_ExecuteString(`volume ${volume.toFixed(2)}`);
     }
   }

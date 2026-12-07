@@ -3,7 +3,7 @@
 Finds a player's best moments in Counter-Strike 1.6 demos (`.dem`) and renders them to a video.
 
 Pick a demo, preview it in the app, choose clips from the detected highlights (aces, clutches,
-multi-kills and more), then export an mp4 with optional transitions and music.
+multi-kills and more), then export an mp4 with optional transitions.
 
 ## Requirements
 

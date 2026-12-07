@@ -21,11 +21,11 @@ export type {
     KillDTO,
     MatchResult,
     PlayerDTO,
+    ProjectDTO,
     RenderCancelled,
     RenderDone,
     RenderError,
     RenderProgress,
     RenderRequest,
-    RenderSettings,
     RoundDTO
 } from "./models.js";

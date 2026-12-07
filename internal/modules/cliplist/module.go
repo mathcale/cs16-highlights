@@ -8,8 +8,10 @@ import (
 )
 
 type Module struct {
-	LoadClipList *usecases.LoadClipListUseCase
-	SaveClipList *usecases.SaveClipListUseCase
+	LoadClipList  *usecases.LoadClipListUseCase
+	SaveClipList  *usecases.SaveClipListUseCase
+	ListProjects  *usecases.ListProjectsUseCase
+	DeleteProject *usecases.DeleteProjectUseCase
 }
 
 type Config struct {
@@ -20,7 +22,9 @@ func New(cfg Config) *Module {
 	var store port.Store = adapter.NewFileStore(cfg.Dir)
 
 	return &Module{
-		LoadClipList: usecases.NewLoadClipListUseCase(store),
-		SaveClipList: usecases.NewSaveClipListUseCase(store),
+		LoadClipList:  usecases.NewLoadClipListUseCase(store),
+		SaveClipList:  usecases.NewSaveClipListUseCase(store),
+		ListProjects:  usecases.NewListProjectsUseCase(store),
+		DeleteProject: usecases.NewDeleteProjectUseCase(store),
 	}
 }

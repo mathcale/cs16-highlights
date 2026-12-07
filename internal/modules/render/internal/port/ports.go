@@ -38,7 +38,6 @@ type ComposeRequest struct {
 	Transitions []domain.Transition
 	Output      domain.Output
 	GameVolume  float64
-	Music       *domain.Music
 	Dest        string
 }
 

@@ -88,8 +88,8 @@ func (s *RenderServiceSuite) SetupTest() {
 				return filepath.Join(in.Dir, "picked.mp4"), nil
 			},
 		},
-		OpenDir: func(dir string) error {
-			s.opened = append(s.opened, dir)
+		Open: func(path string) error {
+			s.opened = append(s.opened, path)
 
 			return nil
 		},
@@ -181,10 +181,8 @@ func (s *RenderServiceSuite) TestRequestMapping() {
 		s.Equal(filepath.Join(s.dir, "noext.mp4"), got.Output.Path)
 	})
 
-	s.Run("should map the music and the game volume", func() {
+	s.Run("should map the game volume", func() {
 		s.SetupTest()
-		track := filepath.Join(s.dir, "song.mp3")
-		s.Require().NoError(os.WriteFile(track, []byte("x"), 0o600))
 
 		var got domain.Job
 
@@ -192,30 +190,13 @@ func (s *RenderServiceSuite) TestRequestMapping() {
 			Run(func(args mock.Arguments) { got = args.Get(1).(usecases.RenderInput).Job }).
 			Return(nil).Once()
 		req := s.request()
-		req.MusicPath, req.MusicVolume, req.GameVolume = track, 0.5, 0.8
+		req.GameVolume = 0.8
 
 		_, err := s.svc.Start(req)
 		s.Require().NoError(err)
 		s.svc.wg.Wait()
 
-		s.Equal(&domain.Music{Path: track, Volume: 0.5}, got.Music)
 		s.InDelta(0.8, got.GameVolume, 0)
-	})
-
-	s.Run("should send no music when none is named", func() {
-		s.SetupTest()
-
-		var got domain.Job
-
-		s.renderer.On("Execute", mock.Anything, mock.Anything).
-			Run(func(args mock.Arguments) { got = args.Get(1).(usecases.RenderInput).Job }).
-			Return(nil).Once()
-
-		_, err := s.svc.Start(s.request())
-		s.Require().NoError(err)
-		s.svc.wg.Wait()
-
-		s.Nil(got.Music)
 	})
 
 	s.Run("should refuse a bad request before queueing it", func() {
@@ -231,16 +212,6 @@ func (s *RenderServiceSuite) TestRequestMapping() {
 			{"no clips", func(r *RenderRequest) { r.Clips = nil }},
 			{"empty clip", func(r *RenderRequest) { r.Clips[0].End = r.Clips[0].Start }},
 			{"unknown transition", func(r *RenderRequest) { r.Clips[0].Transition = "spin" }},
-			{"missing music", func(r *RenderRequest) { r.MusicPath = "/no/such/song.mp3" }},
-			{"unsupported music", func(r *RenderRequest) {
-				r.MusicPath = filepath.Join(s.dir, "notes.txt")
-				_ = os.WriteFile(r.MusicPath, []byte("x"), 0o600)
-			}},
-			{"loud music", func(r *RenderRequest) {
-				r.MusicPath = filepath.Join(s.dir, "song.mp3")
-				_ = os.WriteFile(r.MusicPath, []byte("x"), 0o600)
-				r.MusicVolume = 3
-			}},
 			{"loud game", func(r *RenderRequest) { r.GameVolume = 2 }},
 		}
 		for _, tt := range tests {
@@ -445,6 +416,22 @@ func (s *RenderServiceSuite) TestOpenFolder() {
 	})
 }
 
+func (s *RenderServiceSuite) TestOpenVideo() {
+	s.Run("should open a rendered video only", func() {
+		s.SetupTest()
+		s.renderer.On("Execute", mock.Anything, mock.Anything).Return(nil).Once()
+		req := s.request()
+		_, err := s.svc.Start(req)
+		s.Require().NoError(err)
+		s.svc.wg.Wait()
+
+		s.Require().NoError(s.svc.OpenVideo(req.Output))
+		s.Equal([]string{req.Output}, s.opened)
+		s.Require().Error(s.svc.OpenVideo("/etc/passwd"))
+		s.Len(s.opened, 1)
+	})
+}
+
 func (s *RenderServiceSuite) TestDoneIsBounded() {
 	s.Run("should forget the oldest videos beyond the cap", func() {
 		s.SetupTest()
@@ -592,93 +579,5 @@ func (s *OutputPathsSuite) TestChoose() {
 		s.Empty(path)
 		s.Equal(PickInput{Dir: s.dir, Filename: "de_inferno-2026-12-04.mp4"}, got)
 		s.DirExists(s.dir)
-	})
-}
-
-type SettingsSuite struct {
-	suite.Suite
-	store settingsStore
-}
-
-func TestSettingsSuite(t *testing.T) { suite.Run(t, new(SettingsSuite)) }
-
-func (s *SettingsSuite) SetupTest() {
-	s.store = settingsStore{path: filepath.Join(s.T().TempDir(), "cfg", "render.json")}
-}
-
-func (s *SettingsSuite) TestLoad() {
-	defaults := RenderSettings{MusicVolume: domain.DefaultMusicVolume}
-
-	s.Run("should return the defaults before anything was saved", func() {
-		s.Equal(defaults, s.store.load())
-	})
-
-	s.Run("should return the defaults without a location", func() {
-		s.Equal(defaults, settingsStore{}.load())
-	})
-
-	s.Run("should return the defaults for a damaged file", func() {
-		s.Require().NoError(os.MkdirAll(filepath.Dir(s.store.path), 0o750))
-		s.Require().NoError(os.WriteFile(s.store.path, []byte("{nope"), 0o600))
-
-		s.Equal(defaults, s.store.load())
-	})
-
-	s.Run("should return the defaults for a volume out of range", func() {
-		s.Require().NoError(s.store.save(RenderSettings{MusicPath: "/m/a.mp3", MusicVolume: 7}))
-
-		s.Equal(defaults, s.store.load())
-	})
-}
-
-func (s *SettingsSuite) TestSave() {
-	s.Run("should write the settings back, creating the folder", func() {
-		want := RenderSettings{MusicPath: "/m/a.mp3", MusicVolume: 0.6}
-
-		s.Require().NoError(s.store.save(want))
-
-		s.Equal(want, s.store.load())
-		s.NoFileExists(s.store.path + ".part")
-	})
-
-	s.Run("should refuse to save without a location", func() {
-		s.Require().Error(settingsStore{}.save(RenderSettings{}))
-	})
-}
-
-func (s *RenderServiceSuite) TestMusicDialog() {
-	var dir string
-
-	s.Run("should open the dialog where the last track was", func() {
-		s.SetupTest()
-		s.svc.deps.Settings = settingsStore{path: filepath.Join(s.dir, "render.json")}
-		s.svc.deps.PickMusic = func(d string) (string, error) {
-			dir = d
-
-			return "/m/b.mp3", nil
-		}
-		err := s.svc.SaveSettings(RenderSettings{MusicPath: "/m/a.mp3", MusicVolume: 0.5})
-		s.Require().NoError(err)
-
-		path, err := s.svc.ChooseMusic()
-
-		s.Require().NoError(err)
-		s.Equal("/m/b.mp3", path)
-		s.Equal("/m", dir)
-		s.Equal(RenderSettings{MusicPath: "/m/a.mp3", MusicVolume: 0.5}, s.svc.LoadSettings())
-	})
-
-	s.Run("should open the dialog anywhere when nothing was saved", func() {
-		s.SetupTest()
-		s.svc.deps.PickMusic = func(d string) (string, error) {
-			dir = d
-
-			return "", nil
-		}
-
-		_, err := s.svc.ChooseMusic()
-
-		s.Require().NoError(err)
-		s.Empty(dir)
 	})
 }

@@ -40,10 +40,6 @@ func (uc *RenderUseCase) Execute(ctx context.Context, in RenderInput) error {
 		return apperror.New(err, apperror.KindInvalid, "render")
 	}
 
-	if err := checkMusicFile(job.Music); err != nil {
-		return apperror.New(err, apperror.KindInvalid, "render")
-	}
-
 	report := in.OnProgress
 	if report == nil {
 		report = func(domain.Progress) {}
@@ -75,7 +71,6 @@ func (uc *RenderUseCase) Execute(ctx context.Context, in RenderInput) error {
 		Transitions: job.Transitions,
 		Output:      job.Output,
 		GameVolume:  job.GameGain(),
-		Music:       job.Music,
 		Dest:        joined,
 	})
 	if err != nil {
@@ -87,22 +82,6 @@ func (uc *RenderUseCase) Execute(ctx context.Context, in RenderInput) error {
 	}
 
 	report(domain.Progress{Stage: domain.StageDone, Clip: len(job.Clips), Clips: len(job.Clips)})
-
-	return nil
-}
-
-func checkMusicFile(m *domain.Music) error {
-	if m == nil {
-		return nil
-	}
-
-	info, err := os.Stat(m.Path)
-	switch {
-	case err != nil:
-		return fmt.Errorf("%w: %w", domain.ErrInvalidMusic, err)
-	case info.IsDir():
-		return fmt.Errorf("%w: %s is a folder", domain.ErrInvalidMusic, m.Path)
-	}
 
 	return nil
 }

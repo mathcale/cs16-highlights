@@ -1,6 +1,8 @@
 package main
 
 import (
+	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
@@ -68,4 +70,81 @@ func (s *ClipServiceSuite) TestNegativeMatchIsRejected() {
 	_, err := s.svc.Load("/d.dem", -1)
 
 	s.Require().Error(err)
+}
+
+func (s *ClipServiceSuite) TestEmptyListCreatesAProject() {
+	demo := filepath.Join(s.T().TempDir(), "d.dem")
+
+	s.Require().NoError(s.svc.Save(demo, 0, ClipList{}))
+	loaded, err := s.svc.Load(demo, 0)
+	projects, listErr := s.svc.Projects(nil)
+
+	s.Require().NoError(err)
+	s.NotNil(loaded.Clips)
+	s.Empty(loaded.Clips)
+	s.Require().NoError(listErr)
+	s.Require().Len(projects, 1)
+	s.Equal(demo, projects[0].DemoPath)
+	s.Zero(projects[0].Clips)
+}
+
+func (s *ClipServiceSuite) TestProjects() {
+	s.Run("should never return a nil slice", func() {
+		got, err := s.svc.Projects(nil)
+
+		s.Require().NoError(err)
+		s.NotNil(got)
+		s.Empty(got)
+	})
+
+	s.Run("should sum the clips of all matches and flag a missing demo", func() {
+		dir := s.T().TempDir()
+		present := filepath.Join(dir, "present.dem")
+		gone := filepath.Join(dir, "gone.dem")
+
+		s.Require().NoError(os.WriteFile(present, []byte("x"), 0o600))
+
+		list := ClipList{Clips: []ClipDTO{
+			{ID: "a", Start: 1, End: 11, Source: "manual", Transition: "none"},
+		}}
+		s.Require().NoError(s.svc.Save(present, 0, list))
+		s.Require().NoError(s.svc.Save(present, 1, list))
+		s.Require().NoError(s.svc.Save(gone, 0, list))
+
+		got, err := s.svc.Projects(nil)
+
+		s.Require().NoError(err)
+		s.Require().Len(got, 2)
+
+		byPath := map[string]ProjectDTO{got[0].DemoPath: got[0], got[1].DemoPath: got[1]}
+		s.Equal(2, byPath[present].Clips)
+		s.InDelta(20, byPath[present].TotalSeconds, 0)
+		s.False(byPath[present].Missing)
+		s.Positive(byPath[present].SavedAt)
+		s.True(byPath[gone].Missing)
+	})
+}
+
+func (s *ClipServiceSuite) TestDeleteProject() {
+	demo := filepath.Join(s.T().TempDir(), "d.dem")
+	s.Require().NoError(os.WriteFile(demo, []byte("x"), 0o600))
+	s.Require().NoError(s.svc.Save(demo, 0, ClipList{}))
+
+	s.Run("should remove the project and keep the demo", func() {
+		s.Require().NoError(s.svc.DeleteProject(demo))
+
+		got, err := s.svc.Projects(nil)
+
+		s.Require().NoError(err)
+		s.Empty(got)
+		s.FileExists(demo)
+	})
+
+	s.Run("should accept an unknown demo", func() {
+		s.Require().NoError(s.svc.DeleteProject("/none.dem"))
+	})
+
+	s.Run("should reject an empty path", func() {
+		s.Require().Error(s.svc.DeleteProject(""))
+	})
 }

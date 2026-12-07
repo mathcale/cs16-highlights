@@ -7,7 +7,11 @@ import (
 	"path/filepath"
 )
 
-const libraryFileName = "library.json"
+const (
+	libraryFileName  = "library.json"
+	settingsDirMode  = 0o750
+	settingsFileMode = 0o600
+)
 
 type librarySettings struct {
 	Folder string `json:"folder"`

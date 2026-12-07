@@ -9,8 +9,16 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 // @ts-ignore: Unused imports
 import * as $models from "./models.js";
 
+export function DeleteProject(demoPath: string): $CancellablePromise<void> {
+    return $Call.ByID(3817298685, demoPath);
+}
+
 export function Load(demoPath: string, match: number): $CancellablePromise<$models.ClipList> {
     return $Call.ByID(1217049819, demoPath, match);
+}
+
+export function Projects(known: string[] | null): $CancellablePromise<$models.ProjectDTO[] | null> {
+    return $Call.ByID(186996257, known);
 }
 
 export function Save(demoPath: string, match: number, list: $models.ClipList): $CancellablePromise<void> {

@@ -153,3 +153,73 @@ func (s *ClipListSuite) TestSave() {
 		s.Equal(apperror.KindInternal, apperror.KindOf(err))
 	})
 }
+
+func (s *ClipListSuite) TestListProjects() {
+	ctx := context.Background()
+	uc := NewListProjectsUseCase(s.store)
+
+	s.Run("should return the projects of the store", func() {
+		want := []domain.Project{{DemoPath: "/d.dem", Clips: 2, Total: 9 * time.Second}}
+		s.store.On("List", []string{"/d.dem"}).Return(want, nil).Once()
+
+		got, err := uc.Execute(ctx, ListProjectsInput{Known: []string{"/d.dem"}})
+
+		s.Require().NoError(err)
+		s.Equal(want, got)
+	})
+
+	s.Run("should wrap a store failure", func() {
+		s.store.On("List", []string(nil)).Return(nil, errors.New("io")).Once()
+
+		_, err := uc.Execute(ctx, ListProjectsInput{})
+
+		s.Require().Error(err)
+		s.Equal(apperror.KindInternal, apperror.KindOf(err))
+	})
+
+	s.Run("should honour a cancelled context", func() {
+		cancelled, cancel := context.WithCancel(ctx)
+		cancel()
+
+		_, err := uc.Execute(cancelled, ListProjectsInput{})
+
+		s.Require().ErrorIs(err, context.Canceled)
+	})
+}
+
+func (s *ClipListSuite) TestDeleteProject() {
+	ctx := context.Background()
+	uc := NewDeleteProjectUseCase(s.store)
+
+	s.Run("should delete through the store", func() {
+		s.store.On("Delete", "/d.dem").Return(nil).Once()
+
+		s.Require().NoError(uc.Execute(ctx, DeleteProjectInput{DemoPath: "/d.dem"}))
+		s.store.AssertExpectations(s.T())
+	})
+
+	s.Run("should reject an empty path", func() {
+		err := uc.Execute(ctx, DeleteProjectInput{})
+
+		s.Require().ErrorIs(err, domain.ErrEmptyDemoPath)
+		s.Equal(apperror.KindInvalid, apperror.KindOf(err))
+	})
+
+	s.Run("should wrap a store failure", func() {
+		s.store.On("Delete", "/bad.dem").Return(errors.New("io")).Once()
+
+		err := uc.Execute(ctx, DeleteProjectInput{DemoPath: "/bad.dem"})
+
+		s.Require().Error(err)
+		s.Equal(apperror.KindInternal, apperror.KindOf(err))
+	})
+
+	s.Run("should honour a cancelled context", func() {
+		cancelled, cancel := context.WithCancel(ctx)
+		cancel()
+
+		err := uc.Execute(cancelled, DeleteProjectInput{DemoPath: "/d.dem"})
+
+		s.Require().ErrorIs(err, context.Canceled)
+	})
+}

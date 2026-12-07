@@ -1,7 +1,6 @@
 package domain
 
 import (
-	"strings"
 	"testing"
 	"time"
 
@@ -74,16 +73,6 @@ func (s *JobSuite) TestValidate() {
 		{"zero fps", func(j *Job) { j.Output.FPS = 0 }, ErrInvalidOutput},
 		{"game volume above one", func(j *Job) { j.GameVolume = 1.5 }, ErrInvalidJob},
 		{"negative game volume", func(j *Job) { j.GameVolume = -0.1 }, ErrInvalidJob},
-		{"music without path", func(j *Job) { j.Music = &Music{} }, ErrInvalidMusic},
-		{"music with an unsupported extension", func(j *Job) {
-			j.Music = &Music{Path: "/m/song.txt"}
-		}, ErrInvalidMusic},
-		{"music volume above one", func(j *Job) {
-			j.Music = &Music{Path: "/m/song.mp3", Volume: 2}
-		}, ErrInvalidMusic},
-		{"music with a negative offset", func(j *Job) {
-			j.Music = &Music{Path: "/m/song.mp3", StartOffset: -time.Second}
-		}, ErrInvalidMusic},
 	}
 	for _, tt := range tests {
 		s.Run("should refuse "+tt.name, func() {
@@ -95,25 +84,15 @@ func (s *JobSuite) TestValidate() {
 	}
 }
 
-func (s *JobSuite) TestMusic() {
-	for _, ext := range MusicExtensions {
-		s.Run("should accept "+ext, func() {
-			s.job.Music = &Music{Path: "/m/Song" + strings.ToUpper(ext), Volume: 0.5}
-
-			s.Require().NoError(s.job.Validate())
-		})
-	}
-
+func (s *JobSuite) TestGameVolume() {
 	s.Run("should default the volumes", func() {
 		s.InDelta(DefaultGameVolume, s.job.GameGain(), 0)
-		s.InDelta(DefaultMusicVolume, Music{}.Gain(), 0)
 	})
 
 	s.Run("should keep an explicit volume", func() {
 		s.job.GameVolume = 0.8
 
 		s.InDelta(0.8, s.job.GameGain(), 0)
-		s.InDelta(0.5, Music{Volume: 0.5}.Gain(), 0)
 	})
 }
 

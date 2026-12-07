@@ -6,18 +6,58 @@ const PAINT_FALLBACK_MS = 120;
 
 let target: number | null = null;
 let running = false;
+let lease: (() => void) | null = null;
+let settled: Array<() => void> = [];
 
 export function seekPreview(seconds: number) {
+  // A seek the user asks for wins over a capture that is using the engine.
+  lease?.();
+  request(seconds);
+}
+
+// Seeks for the holder of the lease; it does not preempt itself.
+export function seekAsHolder(seconds: number): Promise<void> {
+  request(seconds);
+
+  return seekSettled();
+}
+
+export function seekPending(): boolean {
+  return running || target !== null || lease !== null;
+}
+
+// Marks the engine as in use by a capture: seekPending stays true, so the preview does not move
+// the cursor while the demo plays, and a seek from elsewhere calls preempt. Returns null when
+// another holder has it.
+export function holdSeeker(preempt: () => void): (() => void) | null {
+  if (lease) {
+    return null;
+  }
+
+  lease = preempt;
+
+  return () => {
+    if (lease === preempt) {
+      lease = null;
+    }
+  };
+}
+
+export function seekSettled(): Promise<void> {
+  if (!running && target === null) {
+    return Promise.resolve();
+  }
+
+  return new Promise((resolve) => settled.push(resolve));
+}
+
+function request(seconds: number) {
   target = seconds;
   setSeeking(true);
 
   if (!running) {
     void pump();
   }
-}
-
-export function seekPending(): boolean {
-  return running || target !== null;
 }
 
 async function pump() {
@@ -66,6 +106,9 @@ async function pump() {
       void pump();
     } else {
       setSeeking(false);
+      const waiting = settled;
+      settled = [];
+      waiting.forEach((resolve) => resolve());
     }
   }
 }

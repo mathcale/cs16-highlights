@@ -39,14 +39,12 @@ func init() {
 }
 
 type RenderRequest struct {
-	Demo        string    `json:"demo"`
-	Map         string    `json:"map"`
-	Clips       []ClipDTO `json:"clips"`
-	Preset      string    `json:"preset"`
-	Output      string    `json:"output"`
-	MusicPath   string    `json:"musicPath"`
-	MusicVolume float64   `json:"musicVolume"`
-	GameVolume  float64   `json:"gameVolume"`
+	Demo       string    `json:"demo"`
+	Map        string    `json:"map"`
+	Clips      []ClipDTO `json:"clips"`
+	Preset     string    `json:"preset"`
+	Output     string    `json:"output"`
+	GameVolume float64   `json:"gameVolume"`
 }
 
 type RenderProgress struct {
@@ -83,10 +81,8 @@ type RenderDeps struct {
 	FindChromium func() (string, error)
 	Emit         func(name string, data any)
 	Output       OutputPaths
-	OpenDir      func(dir string) error
+	Open         func(path string) error
 	Now          func() time.Time
-	PickMusic    func(dir string) (string, error)
-	Settings     settingsStore
 }
 
 type RenderService struct {
@@ -120,33 +116,24 @@ func (s *RenderService) ChooseOutput(mapName string) (string, error) {
 	return s.deps.Output.Choose(mapName, s.deps.Now())
 }
 
-func (s *RenderService) ChooseMusic() (string, error) {
-	dir := ""
-	if last := s.deps.Settings.load().MusicPath; last != "" {
-		dir = filepath.Dir(last)
-	}
-
-	return s.deps.PickMusic(dir)
-}
-
-func (s *RenderService) LoadSettings() RenderSettings {
-	return s.deps.Settings.load()
-}
-
-func (s *RenderService) SaveSettings(settings RenderSettings) error {
-	return s.deps.Settings.save(settings)
-}
-
 func (s *RenderService) OpenFolder(path string) error {
+	return s.open(path, filepath.Dir(path))
+}
+
+func (s *RenderService) OpenVideo(path string) error {
+	return s.open(path, path)
+}
+
+func (s *RenderService) open(video, target string) error {
 	s.mu.Lock()
-	_, ok := s.done[path]
+	_, ok := s.done[video]
 	s.mu.Unlock()
 
 	if !ok {
 		return errors.New("not a video rendered in this session")
 	}
 
-	return s.deps.OpenDir(filepath.Dir(path))
+	return s.deps.Open(target)
 }
 
 func (s *RenderService) Start(req RenderRequest) (string, error) {

@@ -5,7 +5,6 @@ import (
 	"io/fs"
 	"log"
 	"os/exec"
-	"strings"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 
@@ -32,11 +31,6 @@ func frontendEngine() (fs.FS, error) {
 }
 
 func newRenderService(files *gamefiles.Module) (*RenderService, error) {
-	settingsPath, err := defaultSettingsPath()
-	if err != nil {
-		log.Printf("no settings location, the music is not remembered: %v", err)
-	}
-
 	engine, err := frontendEngine()
 	if err != nil {
 		return nil, err
@@ -55,10 +49,8 @@ func newRenderService(files *gamefiles.Module) (*RenderService, error) {
 		Emit: func(name string, data any) {
 			application.Get().Event.Emit(name, data)
 		},
-		Output:    OutputPaths{Dir: defaultVideosDir(), Pick: pickSavePath},
-		OpenDir:   openDir,
-		PickMusic: pickMusicPath,
-		Settings:  settingsStore{path: settingsPath},
+		Output: OutputPaths{Dir: defaultVideosDir(), Pick: pickSavePath},
+		Open:   openPath,
 	}), nil
 }
 
@@ -72,23 +64,8 @@ func pickSavePath(in PickInput) (string, error) {
 		PromptForSingleSelection()
 }
 
-func pickMusicPath(dir string) (string, error) {
-	patterns := make([]string, len(domain.MusicExtensions))
-	for i, ext := range domain.MusicExtensions {
-		patterns[i] = "*" + ext
-	}
-
-	return application.Get().Dialog.OpenFile().
-		SetTitle("Choose the background music").
-		SetDirectory(dir).
-		CanChooseFiles(true).
-		CanChooseDirectories(false).
-		AddFilter("Audio files", strings.Join(patterns, ";")).
-		PromptForSingleSelection()
-}
-
-func openDir(dir string) error {
-	cmd := exec.Command("xdg-open", dir) //nolint:gosec // dir is the folder of a video we wrote
+func openPath(path string) error {
+	cmd := exec.Command("xdg-open", path) //nolint:gosec // a video we wrote, or its folder
 
 	if err := cmd.Start(); err != nil {
 		return err

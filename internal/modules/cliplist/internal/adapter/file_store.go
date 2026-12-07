@@ -10,14 +10,17 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"sort"
+	"strings"
 	"time"
 
 	"github.com/mathcale/cs16-highlights/internal/modules/cliplist/domain"
 )
 
 const (
-	dirPerm  = 0o750
-	filePerm = 0o600
+	dirPerm    = 0o750
+	filePerm   = 0o600
+	maxMatches = 32
 )
 
 // FileStore keeps one JSON file per demo match in a directory. The name is the SHA-1 of the
@@ -30,6 +33,7 @@ type FileStore struct {
 func NewFileStore(dir string) *FileStore { return &FileStore{dir: dir} }
 
 type fileRecord struct {
+	Demo  string       `json:"demo,omitempty"`
 	Clips []clipRecord `json:"clips"`
 }
 
@@ -76,7 +80,15 @@ func (s *FileStore) Save(key domain.ListKey, list domain.ClipList) error {
 		return fmt.Errorf("create clip list dir: %w", err)
 	}
 
-	data, err := json.MarshalIndent(toRecord(list), "", "  ")
+	abs, err := filepath.Abs(key.DemoPath)
+	if err != nil {
+		return fmt.Errorf("resolve demo path: %w", err)
+	}
+
+	rec := toRecord(list)
+	rec.Demo = abs
+
+	data, err := json.MarshalIndent(rec, "", "  ")
 	if err != nil {
 		return fmt.Errorf("encode clip list: %w", err)
 	}
@@ -115,14 +127,163 @@ func (s *FileStore) path(key domain.ListKey) (string, error) {
 		return "", fmt.Errorf("resolve demo path: %w", err)
 	}
 
+	return filepath.Join(s.dir, fileName(abs, key.Match)), nil
+}
+
+func fileName(abs string, match int) string {
 	name := abs
-	if key.Match > 0 {
-		name = fmt.Sprintf("%s#%d", abs, key.Match)
+	if match > 0 {
+		name = fmt.Sprintf("%s#%d", abs, match)
 	}
 
 	sum := sha1.Sum([]byte(name)) //nolint:gosec // see the import
 
-	return filepath.Join(s.dir, hex.EncodeToString(sum[:])+".json"), nil
+	return hex.EncodeToString(sum[:]) + ".json"
+}
+
+// List groups the list files by demo. Files saved before the demo path was stored are matched
+// to a known demo by their name; the ones that cannot be matched, and corrupt ones, are skipped.
+func (s *FileStore) List(known []string) ([]domain.Project, error) {
+	entries, err := os.ReadDir(s.dir)
+	if errors.Is(err, fs.ErrNotExist) {
+		return []domain.Project{}, nil
+	}
+
+	if err != nil {
+		return nil, fmt.Errorf("read clip list dir: %w", err)
+	}
+
+	legacy := legacyNames(known)
+
+	byDemo := make(map[string]*domain.Project)
+
+	for _, entry := range entries {
+		if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".json") {
+			continue
+		}
+
+		rec, info, ok := s.readRecord(entry)
+		if !ok {
+			continue
+		}
+
+		demo := rec.Demo
+		if demo == "" {
+			demo = legacy[entry.Name()]
+		}
+
+		if demo == "" {
+			continue
+		}
+
+		project, exists := byDemo[demo]
+		if !exists {
+			project = &domain.Project{DemoPath: demo}
+			byDemo[demo] = project
+		}
+
+		project.Clips += len(rec.Clips)
+		project.Total += toDomain(rec).Total()
+
+		if info.ModTime().After(project.SavedAt) {
+			project.SavedAt = info.ModTime()
+		}
+	}
+
+	projects := make([]domain.Project, 0, len(byDemo))
+	for _, project := range byDemo {
+		projects = append(projects, *project)
+	}
+
+	sort.Slice(projects, func(i, j int) bool {
+		if !projects[i].SavedAt.Equal(projects[j].SavedAt) {
+			return projects[i].SavedAt.After(projects[j].SavedAt)
+		}
+
+		return projects[i].DemoPath < projects[j].DemoPath
+	})
+
+	return projects, nil
+}
+
+func legacyNames(known []string) map[string]string {
+	legacy := make(map[string]string, len(known)*maxMatches)
+
+	for _, path := range known {
+		abs, err := filepath.Abs(path)
+		if err != nil {
+			continue
+		}
+
+		for match := range maxMatches {
+			legacy[fileName(abs, match)] = abs
+		}
+	}
+
+	return legacy
+}
+
+func (s *FileStore) readRecord(entry fs.DirEntry) (fileRecord, fs.FileInfo, bool) {
+	info, err := entry.Info()
+	if err != nil {
+		return fileRecord{}, nil, false
+	}
+
+	//nolint:gosec // a file listed from the store directory
+	data, err := os.ReadFile(filepath.Join(s.dir, entry.Name()))
+	if err != nil {
+		return fileRecord{}, nil, false
+	}
+
+	var rec fileRecord
+	if err := json.Unmarshal(data, &rec); err != nil {
+		return fileRecord{}, nil, false
+	}
+
+	return rec, info, true
+}
+
+// Delete removes every list file of the demo, whatever its match. It only touches files in the
+// store directory.
+func (s *FileStore) Delete(demoPath string) error {
+	abs, err := filepath.Abs(demoPath)
+	if err != nil {
+		return fmt.Errorf("resolve demo path: %w", err)
+	}
+
+	for match := range maxMatches {
+		err = os.Remove(filepath.Join(s.dir, fileName(abs, match)))
+		if err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return fmt.Errorf("delete clip list: %w", err)
+		}
+	}
+
+	entries, err := os.ReadDir(s.dir)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+
+	if err != nil {
+		return fmt.Errorf("read clip list dir: %w", err)
+	}
+
+	for _, entry := range entries {
+		if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".json") {
+			continue
+		}
+
+		rec, _, ok := s.readRecord(entry)
+		if !ok || rec.Demo != abs {
+			continue
+		}
+
+		err = os.Remove(filepath.Join(s.dir, entry.Name()))
+		if err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return fmt.Errorf("delete clip list: %w", err)
+		}
+	}
+
+	return nil
 }
 
 func toRecord(list domain.ClipList) fileRecord {

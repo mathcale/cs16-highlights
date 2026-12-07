@@ -19,11 +19,7 @@ const (
 	audioRate     = "48000"
 	errTailBytes  = 2000
 
-	musicFadeIn  = time.Second
-	musicFadeOut = 2 * time.Second
-	mixedLabel   = "[amix]"
-	// peakLimit keeps the sum of game and music below full scale: amix does not normalize.
-	peakLimit = "0.95"
+	mixedLabel = "[amix]"
 )
 
 type Composer struct {
@@ -76,10 +72,7 @@ func buildArgs(req port.ComposeRequest) []string {
 		args = append(args, "-i", seg.Path)
 	}
 
-	mixing := req.Music != nil || gameGain(req) != 1
-	if req.Music != nil {
-		args = append(args, "-stream_loop", "-1", "-i", req.Music.Path)
-	}
+	mixing := gameGain(req) != 1
 
 	switch {
 	case len(req.Segments) == 1 && !mixing:
@@ -118,50 +111,8 @@ func gameGain(req port.ComposeRequest) float64 {
 	return req.GameVolume
 }
 
-func length(req port.ComposeRequest) time.Duration {
-	var total time.Duration
-	for i, seg := range req.Segments {
-		total += seg.Duration
-
-		if i > 0 {
-			if t := transitionAt(req.Transitions, i-1); t.Overlaps() {
-				total -= t.Duration
-			}
-		}
-	}
-
-	return total
-}
-
 func audioGraph(req port.ComposeRequest, game string) string {
-	var parts []string
-
-	if gain := gameGain(req); gain != 1 {
-		out := "[gv]"
-		if req.Music == nil {
-			out = mixedLabel
-		}
-
-		parts = append(parts, fmt.Sprintf("%svolume=%s%s", game, ratio(gain), out))
-		game = out
-	}
-
-	if req.Music == nil {
-		return strings.Join(parts, ";")
-	}
-
-	total, start := length(req), req.Music.StartOffset
-	fadeIn, fadeOut := min(musicFadeIn, total/2), min(musicFadeOut, total/2)
-	parts = append(parts,
-		fmt.Sprintf("[%d:a]aresample=%s,aformat=sample_fmts=fltp:channel_layouts=stereo,"+
-			"atrim=start=%s:end=%s,asetpts=PTS-STARTPTS,volume=%s,"+
-			"afade=t=in:st=0:d=%s,afade=t=out:st=%s:d=%s[am]",
-			len(req.Segments), audioRate, seconds(start), seconds(start+total),
-			ratio(req.Music.Gain()), seconds(fadeIn), seconds(total-fadeOut), seconds(fadeOut)),
-		fmt.Sprintf("%s[am]amix=inputs=2:duration=first:normalize=0:dropout_transition=0,"+
-			"alimiter=limit=%s%s", game, peakLimit, mixedLabel))
-
-	return strings.Join(parts, ";")
+	return fmt.Sprintf("%svolume=%s%s", game, ratio(gameGain(req)), mixedLabel)
 }
 
 func ratio(v float64) string {

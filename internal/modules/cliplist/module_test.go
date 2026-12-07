@@ -60,3 +60,23 @@ func (s *ModuleSuite) TestMatchesKeepSeparateLists() {
 	s.Empty(first.Clips)
 	s.Equal(list, second)
 }
+
+func (s *ModuleSuite) TestProjectsLifecycle() {
+	mod := New(Config{Dir: s.T().TempDir()})
+	ctx := context.Background()
+
+	s.Require().NoError(mod.SaveClipList.Execute(ctx,
+		usecases.SaveInput{DemoPath: "/d.dem", List: domain.ClipList{}}))
+	got, err := mod.ListProjects.Execute(ctx, usecases.ListProjectsInput{})
+
+	s.Require().NoError(err)
+	s.Require().Len(got, 1)
+	s.Equal("/d.dem", got[0].DemoPath)
+
+	s.Require().NoError(mod.DeleteProject.Execute(ctx,
+		usecases.DeleteProjectInput{DemoPath: "/d.dem"}))
+	got, err = mod.ListProjects.Execute(ctx, usecases.ListProjectsInput{})
+
+	s.Require().NoError(err)
+	s.Empty(got)
+}

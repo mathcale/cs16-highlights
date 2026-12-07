@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"os"
 	"time"
 
 	"github.com/mathcale/cs16-highlights/internal/modules/cliplist"
@@ -12,10 +13,15 @@ import (
 type ClipService struct {
 	load *usecases.LoadClipListUseCase
 	save *usecases.SaveClipListUseCase
+	list *usecases.ListProjectsUseCase
+	del  *usecases.DeleteProjectUseCase
 }
 
 func NewClipService(mod *cliplist.Module) *ClipService {
-	return &ClipService{load: mod.LoadClipList, save: mod.SaveClipList}
+	return &ClipService{
+		load: mod.LoadClipList, save: mod.SaveClipList,
+		list: mod.ListProjects, del: mod.DeleteProject,
+	}
 }
 
 type ClipList struct {
@@ -67,6 +73,36 @@ func (s *ClipService) Save(demoPath string, match int, list ClipList) error {
 	in := usecases.SaveInput{DemoPath: demoPath, Match: match, List: clips}
 
 	return s.save.Execute(context.Background(), in)
+}
+
+type ProjectDTO struct {
+	DemoPath     string  `json:"demoPath"`
+	Clips        int     `json:"clips"`
+	TotalSeconds float64 `json:"totalSeconds"`
+	SavedAt      int64   `json:"savedAt"`
+	Missing      bool    `json:"missing"`
+}
+
+func (s *ClipService) Projects(known []string) ([]ProjectDTO, error) {
+	projects, err := s.list.Execute(context.Background(), usecases.ListProjectsInput{Known: known})
+	if err != nil {
+		return nil, err
+	}
+
+	out := make([]ProjectDTO, len(projects))
+	for i, p := range projects {
+		_, statErr := os.Stat(p.DemoPath)
+		out[i] = ProjectDTO{
+			DemoPath: p.DemoPath, Clips: p.Clips, TotalSeconds: p.Total.Seconds(),
+			SavedAt: p.SavedAt.Unix(), Missing: statErr != nil,
+		}
+	}
+
+	return out, nil
+}
+
+func (s *ClipService) DeleteProject(demoPath string) error {
+	return s.del.Execute(context.Background(), usecases.DeleteProjectInput{DemoPath: demoPath})
 }
 
 func duration(seconds float64) time.Duration {
