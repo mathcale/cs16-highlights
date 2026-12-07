@@ -22,15 +22,16 @@ func NewLoadClipListUseCase(store port.Store) *LoadClipListUseCase {
 	return &LoadClipListUseCase{store: store}
 }
 
-// Execute returns the saved clip list of a demo match, or an empty one when none was saved yet.
 func (uc *LoadClipListUseCase) Execute(ctx context.Context, in LoadInput) (domain.ClipList, error) {
 	if err := ctx.Err(); err != nil {
 		return domain.ClipList{}, err
 	}
+
 	key := domain.ListKey{DemoPath: in.DemoPath, Match: in.Match}
 	if err := key.Validate(); err != nil {
 		return domain.ClipList{}, apperror.New(err, apperror.KindInvalid, "load clip list")
 	}
+
 	list, err := uc.store.Load(key)
 	switch {
 	case errors.Is(err, domain.ErrNotFound):
@@ -38,5 +39,6 @@ func (uc *LoadClipListUseCase) Execute(ctx context.Context, in LoadInput) (domai
 	case err != nil:
 		return domain.ClipList{}, apperror.New(err, apperror.KindInternal, "load clip list")
 	}
+
 	return list, nil
 }

@@ -28,6 +28,7 @@ func kinds(cs []Candidate) []domain.Kind {
 	for _, c := range cs {
 		out = append(out, c.Kind)
 	}
+
 	return out
 }
 
@@ -36,6 +37,7 @@ func killTimes(kills []md.Kill, round int) []time.Duration {
 	for _, k := range kills {
 		out = append(out, k.Time-fx.RoundStart(round))
 	}
+
 	return out
 }
 

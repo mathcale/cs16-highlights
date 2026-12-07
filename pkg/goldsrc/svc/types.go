@@ -118,6 +118,7 @@ func (s Stats) Total() uint64 {
 	for _, c := range s.Messages {
 		n += c
 	}
+
 	return n
 }
 
@@ -136,11 +137,14 @@ func infoValue(info, key string) string {
 		if !found {
 			return ""
 		}
+
 		v, next, _ := strings.Cut(rest, "\\")
 		if k == key {
 			return v
 		}
+
 		info = next
 	}
+
 	return ""
 }

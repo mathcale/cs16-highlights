@@ -6,7 +6,6 @@ import (
 	"math"
 )
 
-// builder writes demos for the tests, mirroring the on-disk layout the reader parses.
 type builder struct {
 	bytes.Buffer
 }
@@ -67,9 +66,11 @@ func (b *builder) demoInfo(d DemoInfo) {
 	b.vec3(p.Up)
 	b.f32(p.FrameTime)
 	b.f32(p.Time)
+
 	for _, v := range []int32{p.Intermission, p.Paused, p.Spectator, p.OnGround, p.WaterLevel} {
 		b.i32(v)
 	}
+
 	b.vec3(p.SimVel)
 	b.vec3(p.SimOrg)
 	b.vec3(p.ViewHeight)
@@ -79,15 +80,18 @@ func (b *builder) demoInfo(d DemoInfo) {
 	b.vec3(p.CrosshairAngle)
 	b.f32(p.ViewSize)
 	b.vec3(p.PunchAngle)
+
 	for _, v := range []int32{
 		p.MaxClients, p.ViewEntity, p.PlayerNum, p.MaxEntities, p.DemoPlayback, p.Hardware,
 		p.Smoothing, p.PtrCmd, p.PtrMoveVars,
 	} {
 		b.i32(v)
 	}
+
 	for _, v := range p.Viewport {
 		b.i32(v)
 	}
+
 	b.i32(p.NextView)
 	b.i32(p.OnlyClientDraw)
 	b.userCmd(d.UserCmd)
@@ -122,6 +126,7 @@ func (b *builder) moveVars(m MoveVars) {
 	} {
 		b.f32(v)
 	}
+
 	b.i32(m.Footsteps)
 	b.Write(m.SkyName[:])
 	b.f32(m.RollAngle)
@@ -133,6 +138,7 @@ func (b *builder) moveVars(m MoveVars) {
 func (b *builder) netFrame(t FrameType, time float32, index int32, n NetFrame) {
 	b.frameHead(t, time, index)
 	b.demoInfo(n.Info)
+
 	for _, v := range []int32{
 		n.IncomingSequence, n.IncomingAcknowledged, n.IncomingReliableAck,
 		n.IncomingReliableSequence, n.OutgoingSequence, n.ReliableSequence,
@@ -140,6 +146,7 @@ func (b *builder) netFrame(t FrameType, time float32, index int32, n NetFrame) {
 	} {
 		b.i32(v)
 	}
+
 	b.i32(int32(len(n.Msg)))
 	b.Write(n.Msg)
 }
@@ -204,6 +211,7 @@ func (b *builder) buffer(time float32, index int32, data []byte) {
 
 func (b *builder) directory(entries []DirEntry) {
 	b.i32(int32(len(entries)))
+
 	for _, e := range entries {
 		b.i32(e.Type)
 		b.cstr(e.Description, 64)
@@ -216,12 +224,12 @@ func (b *builder) directory(entries []DirEntry) {
 	}
 }
 
-// demoFile is a complete demo: header, two segments of frames and a directory.
 func demoFile(withDirectory bool) (data []byte, h Header) {
 	h = Header{
 		DemoProtocol: 5, NetProtocol: 48, MapName: "de_dust2", GameDir: "cstrike",
 		MapChecksum: 0xdeadbeef,
 	}
+
 	var frames builder
 	frames.simple(FrameDemoStart, 0, 0)
 	frames.netFrame(FrameNetStart, 0.1, 1, NetFrame{Msg: []byte{1, 2, 3}})
@@ -233,14 +241,17 @@ func demoFile(withDirectory bool) (data []byte, h Header) {
 	if withDirectory {
 		h.DirectoryOffset = int32(HeaderSize + frames.Len())
 	}
+
 	var b builder
 	b.header(h)
 	b.Write(frames.Bytes())
+
 	if withDirectory {
 		b.directory([]DirEntry{
 			{Type: 0, Description: "LOADING", FrameCount: 3, Offset: HeaderSize},
 			{Type: 1, Description: "Playback", FrameCount: 3, Offset: HeaderSize + 100},
 		})
 	}
+
 	return b.Bytes(), h
 }

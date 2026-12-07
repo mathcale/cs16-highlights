@@ -49,9 +49,8 @@ type Player struct {
 	Name    string
 	SteamID string
 	Team    Team
-	// Frags and Deaths are the last scoreboard values seen for the slot (0 when never sent).
-	Frags  int
-	Deaths int
+	Frags   int
+	Deaths  int
 }
 
 type RoundEnd uint8
@@ -86,11 +85,13 @@ type Round struct {
 
 func (r Round) TeamSize(t Team) int {
 	n := 0
+
 	for _, e := range r.Roster {
 		if e.Team == t {
 			n++
 		}
 	}
+
 	return n
 }
 
@@ -114,20 +115,12 @@ func (k Kill) TeamKill() bool {
 // Match is everything a demo says about the game that highlight rules need. All times are
 // demo playback time from the start of the Playback segment, which is what a player seeks to.
 type Match struct {
-	DemoPath string
-	// Index is the position of the match among the matches of the demo (0-based): one demo can
-	// hold several maps.
-	Index    int
-	Map      string
-	Duration time.Duration
-	// Restarts are the times the game restarted and reset the scoreboard (Game_Commencing,
-	// sv_restart). Rounds and kills before a restart are kept, the round that was in progress
-	// at the restart is not.
-	Restarts []time.Duration
-	Recorder Slot
-	// RoundBased is false when the server never announced a round end (deathmatch, gun game,
-	// some fun maps): the match is then one long cut round and round-scoped highlights are
-	// meaningless.
+	DemoPath   string
+	Index      int
+	Map        string
+	Duration   time.Duration
+	Restarts   []time.Duration
+	Recorder   Slot
 	RoundBased bool
 	Players    []Player
 	Rounds     []Round
@@ -141,22 +134,25 @@ func (m *Match) Player(s Slot) (Player, bool) {
 			return p, true
 		}
 	}
+
 	return Player{}, false
 }
 
-// RoundAt returns the round whose [Start, End] contains t, falling back to the last round
-// that started before t.
 func (m *Match) RoundAt(t time.Duration) (Round, bool) {
 	var found Round
+
 	ok := false
+
 	for _, r := range m.Rounds {
 		if r.Start > t {
 			break
 		}
+
 		found, ok = r, true
 		if t <= r.End {
 			break
 		}
 	}
+
 	return found, ok
 }

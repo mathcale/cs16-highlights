@@ -39,8 +39,10 @@ func (s *ModuleSuite) TestNewSweepsStaleWorkDirs() {
 		s.T().Setenv("TMPDIR", tmp)
 		stale := filepath.Join(tmp, usecases.WorkDirPrefix+"old")
 		s.Require().NoError(os.Mkdir(stale, 0o750))
+
 		old := time.Now().Add(-48 * time.Hour)
 		s.Require().NoError(os.Chtimes(stale, old, old))
+
 		fresh := filepath.Join(tmp, usecases.WorkDirPrefix+"new")
 		s.Require().NoError(os.Mkdir(fresh, 0o750))
 

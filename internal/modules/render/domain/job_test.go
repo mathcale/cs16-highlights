@@ -35,11 +35,13 @@ func (s *JobSuite) TestValidate() {
 	s.Run("should accept a valid job", func() {
 		s.Require().NoError(s.job.Validate())
 	})
+
 	s.Run("should accept a job without transitions", func() {
 		s.job.Transitions = nil
 
 		s.Require().NoError(s.job.Validate())
 	})
+
 	tests := []struct {
 		name   string
 		mutate func(*Job)
@@ -49,8 +51,16 @@ func (s *JobSuite) TestValidate() {
 		{"no clips", func(j *Job) { j.Clips = nil }, ErrNoClips},
 		{"negative start", func(j *Job) { j.Clips[0].Start = -1 }, ErrInvalidClip},
 		{"empty clip", func(j *Job) { j.Clips[1].End = j.Clips[1].Start }, ErrInvalidClip},
-		{"too few transitions", func(j *Job) { j.Transitions = j.Transitions[:1] }, ErrInvalidTransition},
-		{"unknown transition", func(j *Job) { j.Transitions[0].Kind = "spin" }, ErrInvalidTransition},
+		{
+			"too few transitions",
+			func(j *Job) { j.Transitions = j.Transitions[:1] },
+			ErrInvalidTransition,
+		},
+		{
+			"unknown transition",
+			func(j *Job) { j.Transitions[0].Kind = "spin" },
+			ErrInvalidTransition,
+		},
 		{"transition too short", func(j *Job) { j.Transitions[0].Duration = time.Millisecond },
 			ErrInvalidTransition},
 		{"transition too long", func(j *Job) { j.Transitions[0].Duration = time.Minute },
@@ -93,10 +103,12 @@ func (s *JobSuite) TestMusic() {
 			s.Require().NoError(s.job.Validate())
 		})
 	}
+
 	s.Run("should default the volumes", func() {
 		s.InDelta(DefaultGameVolume, s.job.GameGain(), 0)
 		s.InDelta(DefaultMusicVolume, Music{}.Gain(), 0)
 	})
+
 	s.Run("should keep an explicit volume", func() {
 		s.job.GameVolume = 0.8
 
@@ -109,6 +121,7 @@ func (s *JobSuite) TestTotal() {
 	s.Run("should subtract the overlap of each transition", func() {
 		s.Equal(27*time.Second, s.job.Total())
 	})
+
 	s.Run("should add the clips when there are no transitions", func() {
 		s.job.Transitions = nil
 
@@ -119,11 +132,16 @@ func (s *JobSuite) TestTotal() {
 func (s *JobSuite) TestTransitionKinds() {
 	s.Run("should map every kind to its xfade name", func() {
 		for _, k := range []TransitionKind{
-			TransitionFade, TransitionWipeLeft, TransitionSlide, TransitionZoomIn, TransitionDissolve,
+			TransitionFade,
+			TransitionWipeLeft,
+			TransitionSlide,
+			TransitionZoomIn,
+			TransitionDissolve,
 		} {
 			s.Equal(string(k), k.XFade())
 			s.True(k.Valid())
 		}
+
 		s.Empty(TransitionNone.XFade())
 		s.True(TransitionNone.Valid())
 		s.False(TransitionKind("spin").Valid())
@@ -142,6 +160,7 @@ func (s *JobSuite) TestParseGPUMode() {
 			s.Equal(want, got)
 		}
 	})
+
 	s.Run("should refuse an unknown mode", func() {
 		_, err := ParseGPUMode("cuda")
 

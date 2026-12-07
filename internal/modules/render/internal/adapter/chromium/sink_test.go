@@ -20,8 +20,11 @@ func (failWriter) Write([]byte) (int, error) { return 0, errors.New("pipe closed
 
 func (s *SinkSuite) TestOrdering() {
 	s.Run("should write frames in index order whatever the arrival order", func() {
-		var buf bytes.Buffer
-		var done []int
+		var (
+			buf  bytes.Buffer
+			done []int
+		)
+
 		sink := newFrameSink(&buf, func(n int) { done = append(done, n) })
 
 		s.Require().NoError(sink.Put(2, []byte("c")))
@@ -34,8 +37,10 @@ func (s *SinkSuite) TestOrdering() {
 		s.Equal(4, sink.Written())
 		s.Equal([]int{1, 2, 3, 4}, done)
 	})
+
 	s.Run("should ignore a frame it already wrote", func() {
 		var buf bytes.Buffer
+
 		sink := newFrameSink(&buf, nil)
 		s.Require().NoError(sink.Put(0, []byte("a")))
 

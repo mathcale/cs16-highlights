@@ -34,7 +34,8 @@ func (s *FlagsSuite) TestAttempts() {
 
 func (s *FlagsSuite) TestEveryAttemptHasFlags() {
 	s.Run("should define flags for each concrete mode", func() {
-		for _, m := range []domain.GPUMode{domain.GPUGLES, domain.GPUVulkan, domain.GPUSwiftShader} {
+		modes := []domain.GPUMode{domain.GPUGLES, domain.GPUVulkan, domain.GPUSwiftShader}
+		for _, m := range modes {
 			s.NotEmpty(gpuFlags[m], m)
 		}
 	})

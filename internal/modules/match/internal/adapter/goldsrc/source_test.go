@@ -21,9 +21,12 @@ type SourceSuite struct {
 
 func TestSourceSuite(t *testing.T) { suite.Run(t, new(SourceSuite)) }
 
-func (s *SourceSuite) sec(f float64) time.Duration { return time.Duration(f * float64(time.Second)) }
+func (s *SourceSuite) sec(
+	f float64,
+) time.Duration {
+	return time.Duration(f * float64(time.Second))
+}
 
-// match is a loading segment (map announced at 50s of loading clock) followed by DemoStart.
 func (s *SourceSuite) match(playbackBase float32) *demoBuilder {
 	return newDemo(demo.SupportedDemoProtocol).
 		net(demo.FrameNetStart, 50, serverInfoMsg(5, "maps/de_dust2.bsp"), registerMsgs(),
@@ -35,69 +38,78 @@ func (s *SourceSuite) match(playbackBase float32) *demoBuilder {
 
 func eventsOf[T port.Event](events []port.Event) []T {
 	var out []T
+
 	for _, ev := range events {
 		if e, ok := ev.(T); ok {
 			out = append(out, e)
 		}
 	}
+
 	return out
 }
 
 func (s *SourceSuite) TestMatchEvents() {
-	s.Run("should open the match, publish the roster and stamp playback time from DemoStart", func() {
-		d := s.match(10).
-			net(demo.FrameNetMessage, 12.5,
-				userInfoMsg(5, 16, `\name\Bob\*sid\STEAM_0:0:9`), teamInfoMsg(6, "TERRORIST"),
-				resetHUDMsg(), roundTimeMsg(75),
-				deathMsg(1, 6, true, "AK47"), deathMsg(0, 6, false, "worldspawn")).
-			net(demo.FrameNetMessage, 20,
-				textMsg("#Target_Bombed"), audioMsg("%!MRAD_terwin"))
+	s.Run(
+		"should open the match, publish the roster and stamp playback time from DemoStart",
+		func() {
+			d := s.match(10).
+				net(demo.FrameNetMessage, 12.5,
+					userInfoMsg(5, 16, `\name\Bob\*sid\STEAM_0:0:9`), teamInfoMsg(6, "TERRORIST"),
+					resetHUDMsg(), roundTimeMsg(75),
+					deathMsg(1, 6, true, "AK47"), deathMsg(0, 6, false, "worldspawn")).
+				net(demo.FrameNetMessage, 20,
+					textMsg("#Target_Bombed"), audioMsg("%!MRAD_terwin"))
 
-		events, err := collect(s.T(), d.bytes(), nil)
+			events, err := collect(s.T(), d.bytes(), nil)
 
-		s.Require().NoError(err)
-		started := eventsOf[port.MatchStarted](events)
-		s.Require().Len(started, 1)
-		s.Equal(port.MatchStarted{Map: "de_dust2", Recorder: 6, MaxClients: 32}, started[0])
+			s.Require().NoError(err)
 
-		infos := eventsOf[port.PlayerInfo](events)
-		s.Require().Len(infos, 2)
-		s.Equal(port.PlayerInfo{Slot: 1, UserID: 11, Name: "Alice", SteamID: "STEAM_0:1:5"}, infos[0])
-		s.Equal(port.PlayerInfo{
-			Stamp: port.Stamp{Time: s.sec(2.5)}, Slot: 6, UserID: 16, Name: "Bob",
-			SteamID: "STEAM_0:0:9",
-		}, infos[1])
+			started := eventsOf[port.MatchStarted](events)
+			s.Require().Len(started, 1)
+			s.Equal(port.MatchStarted{Map: "de_dust2", Recorder: 6, MaxClients: 32}, started[0])
 
-		teams := eventsOf[port.TeamChanged](events)
-		s.Require().Len(teams, 2)
-		s.Equal(domain.TeamCT, teams[0].Team)
-		s.Equal(time.Duration(0), teams[0].At())
-		s.Equal(domain.TeamTerrorist, teams[1].Team)
+			infos := eventsOf[port.PlayerInfo](events)
+			s.Require().Len(infos, 2)
+			s.Equal(
+				port.PlayerInfo{Slot: 1, UserID: 11, Name: "Alice", SteamID: "STEAM_0:1:5"},
+				infos[0],
+			)
+			s.Equal(port.PlayerInfo{
+				Stamp: port.Stamp{Time: s.sec(2.5)}, Slot: 6, UserID: 16, Name: "Bob",
+				SteamID: "STEAM_0:0:9",
+			}, infos[1])
 
-		kills := eventsOf[port.Kill](events)
-		s.Require().Len(kills, 2)
-		s.Equal(port.Kill{
-			Stamp: port.Stamp{Time: s.sec(2.5)}, Killer: 1, Victim: 6, Headshot: true,
-			Weapon: "ak47",
-		}, kills[0])
-		s.Equal(domain.World, kills[1].Killer)
+			teams := eventsOf[port.TeamChanged](events)
+			s.Require().Len(teams, 2)
+			s.Equal(domain.TeamCT, teams[0].Team)
+			s.Equal(time.Duration(0), teams[0].At())
+			s.Equal(domain.TeamTerrorist, teams[1].Team)
 
-		s.Equal([]port.RoundTimer{{Stamp: port.Stamp{Time: s.sec(2.5)}, Seconds: 75}},
-			eventsOf[port.RoundTimer](events))
-		s.Len(eventsOf[port.ResetHUD](events), 1)
+			kills := eventsOf[port.Kill](events)
+			s.Require().Len(kills, 2)
+			s.Equal(port.Kill{
+				Stamp: port.Stamp{Time: s.sec(2.5)}, Killer: 1, Victim: 6, Headshot: true,
+				Weapon: "ak47",
+			}, kills[0])
+			s.Equal(domain.World, kills[1].Killer)
 
-		ends := eventsOf[port.RoundEnded](events)
-		s.Require().Len(ends, 2)
-		s.Equal(port.RoundEnded{
-			Stamp: port.Stamp{Time: s.sec(10)}, Winner: domain.TeamTerrorist,
-			Reason: domain.RoundEndBombExploded, Source: port.RoundEndFromText,
-		}, ends[0])
-		s.Equal(port.RoundEndFromAudio, ends[1].Source)
-		s.Equal(domain.RoundEndElimination, ends[1].Reason)
+			s.Equal([]port.RoundTimer{{Stamp: port.Stamp{Time: s.sec(2.5)}, Seconds: 75}},
+				eventsOf[port.RoundTimer](events))
+			s.Len(eventsOf[port.ResetHUD](events), 1)
 
-		last := events[len(events)-1]
-		s.Equal(port.MatchEnded{Stamp: port.Stamp{Time: s.sec(10)}}, last)
-	})
+			ends := eventsOf[port.RoundEnded](events)
+			s.Require().Len(ends, 2)
+			s.Equal(port.RoundEnded{
+				Stamp: port.Stamp{Time: s.sec(10)}, Winner: domain.TeamTerrorist,
+				Reason: domain.RoundEndBombExploded, Source: port.RoundEndFromText,
+			}, ends[0])
+			s.Equal(port.RoundEndFromAudio, ends[1].Source)
+			s.Equal(domain.RoundEndElimination, ends[1].Reason)
+
+			last := events[len(events)-1]
+			s.Equal(port.MatchEnded{Stamp: port.Stamp{Time: s.sec(10)}}, last)
+		},
+	)
 
 	s.Run("should stamp loading events with 0 and announce playback once", func() {
 		d := s.match(0).
@@ -106,9 +118,11 @@ func (s *SourceSuite) TestMatchEvents() {
 		events, err := collect(s.T(), d.bytes(), nil)
 
 		s.Require().NoError(err)
+
 		for _, ev := range events[:len(events)-2] {
 			s.Equal(time.Duration(0), ev.At())
 		}
+
 		s.Len(eventsOf[port.PlaybackStarted](events), 1)
 		s.Equal(s.sec(1), eventsOf[port.ResetHUD](events)[0].At())
 	})
@@ -131,23 +145,35 @@ func (s *SourceSuite) TestMatchEvents() {
 			{"#Game_Commencing", domain.TeamUnassigned, domain.RoundEndUnknown, true},
 			{"#Game_will_restart_in", domain.TeamUnassigned, domain.RoundEndUnknown, true},
 		}
+
 		d := s.match(0)
 		for _, c := range cases {
 			d.net(demo.FrameNetMessage, 1, textMsg(c.key))
 		}
-		d.net(demo.FrameNetMessage, 2, textMsg("#Cstrike_Tutor_Round_Over"), textMsg("#Bomb_Planted"),
-			audioMsg("%!MRAD_ctwin"), audioMsg("%!MRAD_rounddraw"), audioMsg("%!MRAD_GO"))
+
+		d.net(
+			demo.FrameNetMessage,
+			2,
+			textMsg("#Cstrike_Tutor_Round_Over"),
+			textMsg("#Bomb_Planted"),
+			audioMsg("%!MRAD_ctwin"),
+			audioMsg("%!MRAD_rounddraw"),
+			audioMsg("%!MRAD_GO"),
+		)
 
 		events, err := collect(s.T(), d.bytes(), nil)
 
 		s.Require().NoError(err)
+
 		ends := eventsOf[port.RoundEnded](events)
 		s.Require().Len(ends, len(cases)+2)
+
 		for i, c := range cases {
 			s.Equal(c.winner, ends[i].Winner, c.key)
 			s.Equal(c.reason, ends[i].Reason, c.key)
 			s.Equal(c.resets, ends[i].ResetsScores, c.key)
 		}
+
 		s.Equal(domain.TeamCT, ends[len(cases)].Winner)
 		s.Equal(domain.RoundEndDraw, ends[len(cases)+1].Reason)
 	})
@@ -160,6 +186,7 @@ func (s *SourceSuite) TestMatchEvents() {
 		events, err := collect(s.T(), d.bytes(), nil)
 
 		s.Require().NoError(err)
+
 		scores := eventsOf[port.Score](events)
 		s.Require().Len(scores, 3)
 		s.Equal([]int{2, 3, 3}, []int{scores[0].Frags, scores[1].Frags, scores[2].Frags})
@@ -174,6 +201,7 @@ func (s *SourceSuite) TestMatchEvents() {
 		events, err := collect(s.T(), d.bytes(), nil)
 
 		s.Require().NoError(err)
+
 		infos := eventsOf[port.PlayerInfo](events)
 		s.Require().Len(infos, 2)
 		s.Equal("Carl", infos[1].Name)
@@ -187,6 +215,7 @@ func (s *SourceSuite) TestMatchEvents() {
 		events, err := collect(s.T(), d.bytes(), nil)
 
 		s.Require().NoError(err)
+
 		left := eventsOf[port.PlayerLeft](events)
 		s.Require().Len(left, 1)
 		s.Equal(domain.Slot(3), left[0].Slot)
@@ -214,14 +243,17 @@ func (s *SourceSuite) TestMapChange() {
 		events, err := collect(s.T(), d.bytes(), nil)
 
 		s.Require().NoError(err)
+
 		started := eventsOf[port.MatchStarted](events)
 		s.Require().Len(started, 2)
 		s.Equal([]string{"de_dust2", "de_inferno"}, []string{started[0].Map, started[1].Map})
 		s.Equal(domain.Slot(8), started[1].Recorder)
+
 		ended := eventsOf[port.MatchEnded](events)
 		s.Require().Len(ended, 2)
 		s.Equal(s.sec(100), ended[0].At())
 		s.False(ended[0].Truncated)
+
 		kills := eventsOf[port.Kill](events)
 		s.Equal(s.sec(3), kills[1].At())
 		s.Len(eventsOf[port.PlaybackStarted](events), 2)
@@ -252,6 +284,7 @@ func (s *SourceSuite) TestMapChange() {
 		notes := eventsOf[port.Note](events)
 		s.Require().Len(notes, 1)
 		s.Contains(notes[0].Text, "restarted from 800.0s to 0.0s")
+
 		ended := eventsOf[port.MatchEnded](events)
 		s.Require().Len(ended, 1)
 		s.Equal(s.sec(800), ended[0].At())
@@ -335,6 +368,7 @@ func (s *SourceSuite) TestFailures() {
 			if _, ok := ev.(port.Kill); ok {
 				return stop
 			}
+
 			return nil
 		})
 
@@ -345,6 +379,7 @@ func (s *SourceSuite) TestFailures() {
 	s.Run("should stop when the context is cancelled", func() {
 		ctx, cancel := context.WithCancel(s.T().Context())
 		cancel()
+
 		d := s.match(0)
 		src := New(func(string) (File, int64, error) {
 			return nopFile{bytes.NewReader(d.bytes())}, int64(d.Len()), nil

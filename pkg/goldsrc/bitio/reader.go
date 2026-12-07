@@ -47,6 +47,7 @@ func (r *Reader) BitsLeft() uint {
 	if r.pos >= r.end {
 		return 0
 	}
+
 	return r.end - r.pos
 }
 
@@ -59,6 +60,7 @@ func (r *Reader) BytesLeft() int {
 	if p >= len(r.buf) {
 		return 0
 	}
+
 	return len(r.buf) - p
 }
 
@@ -69,6 +71,7 @@ func (r *Reader) fail(err error) {
 	if r.err == nil {
 		r.err = err
 	}
+
 	r.pos = r.end
 }
 
@@ -76,20 +79,26 @@ func (r *Reader) fail(err error) {
 func (r *Reader) ReadBits(n uint) uint32 {
 	if n > 32 {
 		r.fail(ErrBitCount)
+
 		return 0
 	}
+
 	if r.err != nil || n == 0 {
 		return 0
 	}
+
 	if r.pos+n > r.end {
 		r.fail(ErrOverflow)
+
 		return 0
 	}
 
 	var v uint64
+
 	byteIdx := r.pos / 8
 	shift := r.pos % 8
 	need := (shift + n + 7) / 8
+
 	if byteIdx+8 <= uint(len(r.buf)) {
 		v = binary.LittleEndian.Uint64(r.buf[byteIdx:])
 	} else {
@@ -97,7 +106,9 @@ func (r *Reader) ReadBits(n uint) uint32 {
 			v |= uint64(r.buf[byteIdx+i]) << (8 * i)
 		}
 	}
+
 	r.pos += n
+
 	return uint32((v >> shift) & (1<<n - 1))
 }
 
@@ -108,13 +119,17 @@ func (r *Reader) ReadBit() bool { return r.ReadBits(1) == 1 }
 func (r *Reader) ReadSBits(n uint) int32 {
 	if n == 0 {
 		r.fail(ErrBitCount)
+
 		return 0
 	}
+
 	neg := r.ReadBit()
+
 	v := int32(r.ReadBits(n - 1))
 	if neg {
 		return -v
 	}
+
 	return v
 }
 
@@ -122,34 +137,43 @@ func (r *Reader) ReadSBits(n uint) int32 {
 // and 3 fraction bits (1/8 units).
 func (r *Reader) ReadBitCoord() float32 {
 	hasInt := r.ReadBit()
+
 	hasFrac := r.ReadBit()
 	if !hasInt && !hasFrac {
 		return 0
 	}
+
 	neg := r.ReadBit()
+
 	var iv, fv uint32
 	if hasInt {
 		iv = r.ReadBits(12)
 	}
+
 	if hasFrac {
 		fv = r.ReadBits(3)
 	}
+
 	v := float32(iv) + float32(fv)/8
 	if neg {
 		return -v
 	}
+
 	return v
 }
 
 // ReadBitVec3Coord mirrors MSG_ReadBitVec3Coord: three presence bits, then each present axis.
 func (r *Reader) ReadBitVec3Coord() [3]float32 {
 	present := [3]bool{r.ReadBit(), r.ReadBit(), r.ReadBit()}
+
 	var out [3]float32
+
 	for i, ok := range present {
 		if ok {
 			out[i] = r.ReadBitCoord()
 		}
 	}
+
 	return out
 }
 
@@ -157,21 +181,26 @@ func (r *Reader) ReadBitVec3Coord() [3]float32 {
 func (r *Reader) ReadBitAngle(n uint) float32 {
 	if n == 0 || n > 32 {
 		r.fail(ErrBitCount)
+
 		return 0
 	}
+
 	return float32(float64(r.ReadBits(n)) * 360 / math.Exp2(float64(n)))
 }
 
 // ReadBitString reads bytes as 8-bit groups until a zero byte (MSG_ReadBitString).
 func (r *Reader) ReadBitString() string {
 	var b []byte
+
 	for r.err == nil {
 		c := byte(r.ReadBits(8))
 		if c == 0 {
 			break
 		}
+
 		b = append(b, c)
 	}
+
 	return string(b)
 }
 
@@ -179,12 +208,15 @@ func (r *Reader) ReadBitString() string {
 func (r *Reader) ReadBitBytes(n int) []byte {
 	if n < 0 || uint(n)*8 > r.BitsLeft() {
 		r.fail(ErrOverflow)
+
 		return nil
 	}
+
 	out := make([]byte, n)
 	for i := range out {
 		out[i] = byte(r.ReadBits(8))
 	}
+
 	return out
 }
 
@@ -193,6 +225,7 @@ func (r *Reader) EndBits() {
 	if r.err != nil {
 		return
 	}
+
 	r.pos = (r.pos + 7) &^ 7
 	if r.pos > r.end {
 		r.pos = r.end
@@ -203,16 +236,22 @@ func (r *Reader) take(n int) []byte {
 	if r.err != nil {
 		return nil
 	}
+
 	if !r.Aligned() {
 		r.fail(ErrUnaligned)
+
 		return nil
 	}
+
 	start := r.pos / 8
 	if n < 0 || start+uint(n) > uint(len(r.buf)) {
 		r.fail(ErrOverflow)
+
 		return nil
 	}
+
 	r.pos += uint(n) * 8
+
 	return r.buf[start : start+uint(n)]
 }
 
@@ -228,6 +267,7 @@ func (r *Reader) ReadUint8() uint8 {
 	if b == nil {
 		return 0
 	}
+
 	return b[0]
 }
 
@@ -240,6 +280,7 @@ func (r *Reader) ReadUint16() uint16 {
 	if b == nil {
 		return 0
 	}
+
 	return binary.LittleEndian.Uint16(b)
 }
 
@@ -252,6 +293,7 @@ func (r *Reader) ReadUint32() uint32 {
 	if b == nil {
 		return 0
 	}
+
 	return binary.LittleEndian.Uint32(b)
 }
 
@@ -267,19 +309,26 @@ func (r *Reader) ReadString() string {
 	if r.err != nil {
 		return ""
 	}
+
 	if !r.Aligned() {
 		r.fail(ErrUnaligned)
+
 		return ""
 	}
+
 	start := r.pos / 8
+
 	rest := r.buf[start:]
 	for i, c := range rest {
 		if c == 0 {
 			r.pos += uint(i+1) * 8
+
 			return string(rest[:i])
 		}
 	}
+
 	r.pos = r.end
+
 	return string(rest)
 }
 

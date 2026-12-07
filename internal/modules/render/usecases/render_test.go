@@ -48,12 +48,18 @@ func (s *RenderSuite) SetupTest() {
 			{Start: 50 * time.Second, End: 58 * time.Second},
 		},
 		Transitions: []domain.Transition{{Kind: domain.TransitionFade, Duration: time.Second}},
-		Output:      domain.Output{Path: filepath.Join(s.dir, "out", "v.mp4"), Width: 1280, Height: 720, FPS: 60},
+		Output: domain.Output{
+			Path:   filepath.Join(s.dir, "out", "v.mp4"),
+			Width:  1280,
+			Height: 720,
+			FPS:    60,
+		},
 	}
 }
 
 func (s *RenderSuite) writeDest(args mock.Arguments) {
 	s.T().Helper()
+
 	req, _ := args.Get(1).(port.CaptureRequest)
 	s.Require().NoError(os.WriteFile(req.Dest, []byte("clip"), 0o600))
 }
@@ -64,12 +70,14 @@ func (s *RenderSuite) leftovers() []string {
 	s.Require().NoError(err)
 	temp, err := filepath.Glob(filepath.Join(s.tmp, "*"))
 	s.Require().NoError(err)
+
 	return append(names, temp...)
 }
 
 func (s *RenderSuite) TestRendersClipsInOrderAndJoinsThem() {
 	s.Run("should capture each clip in order, join them and write the output", func() {
 		var dests []string
+
 		s.session.On("Capture", mock.Anything, mock.Anything).
 			Run(func(args mock.Arguments) {
 				s.writeDest(args)
@@ -91,7 +99,9 @@ func (s *RenderSuite) TestRendersClipsInOrderAndJoinsThem() {
 				return r.Clip == s.job.Clips[0] && r.Dest == dests[0]
 			}))
 		s.session.AssertCalled(s.T(), "Capture", mock.Anything, mock.MatchedBy(
-			func(r port.CaptureRequest) bool { return r.Clip == s.job.Clips[1] && r.Dest == dests[1] }))
+			func(r port.CaptureRequest) bool {
+				return r.Clip == s.job.Clips[1] && r.Dest == dests[1]
+			}))
 		s.composer.AssertCalled(s.T(), "Compose", mock.Anything, mock.MatchedBy(
 			func(r port.ComposeRequest) bool {
 				return len(r.Segments) == 2 &&
@@ -119,6 +129,7 @@ func (s *RenderSuite) TestReportsProgress() {
 				req, _ := args.Get(1).(port.ComposeRequest)
 				s.Require().NoError(os.WriteFile(req.Dest, []byte("j"), 0o600))
 			}).Return(nil).Once()
+
 		var got []domain.Progress
 
 		err := s.uc.Execute(context.Background(), RenderInput{
@@ -153,6 +164,7 @@ func (s *RenderSuite) TestRemovesTemporaryFiles() {
 
 		s.Equal([]string{s.job.Output.Path}, s.leftovers())
 	})
+
 	s.Run("should remove the clips when joining fails", func() {
 		s.SetupTest()
 		s.session.On("Capture", mock.Anything, mock.Anything).
@@ -170,6 +182,7 @@ func (s *RenderSuite) TestRemovesTemporaryFiles() {
 func (s *RenderSuite) TestWorkDir() {
 	s.Run("should keep every intermediate in one temp dir away from the output", func() {
 		var dests []string
+
 		s.session.On("Capture", mock.Anything, mock.Anything).
 			Run(func(args mock.Arguments) {
 				s.writeDest(args)
@@ -189,9 +202,11 @@ func (s *RenderSuite) TestWorkDir() {
 		work := filepath.Dir(dests[0])
 		s.Equal(s.tmp, filepath.Dir(work))
 		s.True(strings.HasPrefix(filepath.Base(work), WorkDirPrefix))
+
 		for _, d := range dests {
 			s.Equal(work, filepath.Dir(d))
 		}
+
 		s.Empty(s.leftovers()[1:])
 	})
 }
@@ -207,6 +222,7 @@ func (s *RenderSuite) TestMoveFile() {
 		s.NoFileExists(src)
 		s.FileExists(dst)
 	})
+
 	s.Run("should copy through a sibling file across file systems", func() {
 		src := filepath.Join(s.dir, "src2")
 		dst := filepath.Join(s.dir, "dst2")
@@ -256,13 +272,16 @@ func (s *RenderSuite) TestSession() {
 			port.SessionRequest{Demo: s.job.Demo, Output: s.job.Output})
 		s.session.AssertNumberOfCalls(s.T(), "Close", 1)
 	})
+
 	s.Run("should capture the clips in the job's order even when one goes back in time", func() {
 		s.SetupTest()
 		s.job.Clips = []domain.Clip{
 			{Start: 50 * time.Second, End: 53 * time.Second},
 			{Start: 10 * time.Second, End: 13 * time.Second},
 		}
+
 		var starts []time.Duration
+
 		s.session.On("Capture", mock.Anything, mock.Anything).
 			Run(func(args mock.Arguments) {
 				s.writeDest(args)
@@ -279,11 +298,14 @@ func (s *RenderSuite) TestSession() {
 
 		s.Equal([]time.Duration{50 * time.Second, 10 * time.Second}, starts)
 	})
+
 	s.Run("should map an open failure to an internal error and not join", func() {
 		s.SetupTest()
 		s.capturer = new(mocks.ClipCapturer)
 		s.uc = NewRenderUseCase(s.capturer, s.composer)
-		s.capturer.On("Open", mock.Anything, mock.Anything).Return(nil, errors.New("no chromium")).Once()
+		s.capturer.On("Open", mock.Anything, mock.Anything).
+			Return(nil, errors.New("no chromium")).
+			Once()
 
 		err := s.uc.Execute(context.Background(), RenderInput{Job: s.job})
 
@@ -293,6 +315,7 @@ func (s *RenderSuite) TestSession() {
 		s.session.AssertNotCalled(s.T(), "Close")
 		s.Empty(s.leftovers())
 	})
+
 	s.Run("should close the session when a capture fails", func() {
 		s.SetupTest()
 		s.session.On("Capture", mock.Anything, mock.Anything).Return(errors.New("boom")).Once()
@@ -313,8 +336,10 @@ func (s *RenderSuite) TestCancellation() {
 		s.Require().ErrorIs(err, context.Canceled)
 		s.capturer.AssertNotCalled(s.T(), "Open", mock.Anything, mock.Anything)
 	})
+
 	s.Run("should stop after a cancelled capture, skip joining and clean up", func() {
 		ctx, cancel := context.WithCancel(context.Background())
+
 		s.session.On("Capture", mock.Anything, mock.Anything).
 			Run(func(args mock.Arguments) {
 				s.writeDest(args)
@@ -328,9 +353,12 @@ func (s *RenderSuite) TestCancellation() {
 		s.composer.AssertNotCalled(s.T(), "Compose", mock.Anything, mock.Anything)
 		s.Empty(s.leftovers())
 	})
+
 	s.Run("should not capture the next clip once cancelled between clips", func() {
 		s.SetupTest()
+
 		ctx, cancel := context.WithCancel(context.Background())
+
 		s.session.On("Capture", mock.Anything, mock.Anything).
 			Run(func(args mock.Arguments) {
 				s.writeDest(args)
@@ -393,6 +421,7 @@ func (s *RenderSuite) TestMusic() {
 				return r.GameVolume == 0.8 && r.Music == s.job.Music
 			}))
 	})
+
 	s.Run("should default the game volume to one", func() {
 		s.SetupTest()
 		s.session.On("Capture", mock.Anything, mock.Anything).
@@ -408,6 +437,7 @@ func (s *RenderSuite) TestMusic() {
 		s.composer.AssertCalled(s.T(), "Compose", mock.Anything, mock.MatchedBy(
 			func(r port.ComposeRequest) bool { return r.GameVolume == 1 && r.Music == nil }))
 	})
+
 	s.Run("should refuse music that is not on disk before any work", func() {
 		s.SetupTest()
 		s.job.Music = &domain.Music{Path: filepath.Join(s.dir, "missing.mp3")}
@@ -419,6 +449,7 @@ func (s *RenderSuite) TestMusic() {
 		s.session.AssertNotCalled(s.T(), "Capture", mock.Anything, mock.Anything)
 		s.NoDirExists(filepath.Join(s.dir, "out"))
 	})
+
 	s.Run("should refuse a folder named like a track", func() {
 		s.SetupTest()
 		folder := filepath.Join(s.dir, "dir.mp3")

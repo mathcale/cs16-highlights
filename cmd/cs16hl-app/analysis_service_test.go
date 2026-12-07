@@ -58,8 +58,10 @@ func (s *AnalysisDTOSuite) TestPickPlayer() {
 
 			if tt.wantErr {
 				s.Require().Error(err)
+
 				return
 			}
+
 			s.Require().NoError(err)
 			s.Equal(tt.want, got)
 		})
@@ -80,10 +82,12 @@ func (s *AnalysisDTOSuite) TestMatchResult() {
 		s.Equal("Bob", got.Kills[0].Victim)
 		s.True(got.Kills[0].Headshot)
 	})
+
 	s.Run("should name the round winner only when a team won", func() {
 		s.Equal("CT", got.Rounds[0].Winner)
 		s.Empty(got.Rounds[1].Winner)
 	})
+
 	s.Run("should convert highlights to seconds with distinct weapons", func() {
 		s.Require().Len(got.Highlights, 1)
 		s.InDelta(5.0, got.Highlights[0].Start, 0.001)
@@ -91,6 +95,7 @@ func (s *AnalysisDTOSuite) TestMatchResult() {
 		s.Equal(3, got.Highlights[0].Kills)
 		s.NotNil(got.Highlights[0].Tags)
 	})
+
 	s.Run("should send non nil slices", func() {
 		empty := newMatchResult(&mdomain.Match{}, 1, nil)
 		s.NotNil(empty.Kills)

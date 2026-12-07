@@ -26,7 +26,9 @@ func (s *SweepSuite) TestSweepStaleWorkDirs() {
 			} else {
 				s.Require().NoError(os.WriteFile(p, []byte("x"), 0o600))
 			}
+
 			s.Require().NoError(os.Chtimes(p, mod, mod))
+
 			return p
 		}
 		stale := mk(WorkDirPrefix+"old", old, true)
@@ -42,6 +44,7 @@ func (s *SweepSuite) TestSweepStaleWorkDirs() {
 		s.DirExists(other)
 		s.FileExists(file)
 	})
+
 	s.Run("should ignore a missing root", func() {
 		s.Zero(SweepStaleWorkDirs(filepath.Join(s.T().TempDir(), "none"), time.Hour, time.Now()))
 	})

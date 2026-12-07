@@ -22,6 +22,7 @@ func DecodeDeathMsg(payload []byte) (DeathMsg, error) {
 		Headshot: r.ReadUint8() != 0,
 	}
 	m.Weapon = knownWeapons.get(cstring(&r, payload))
+
 	return m, finish(NameDeathMsg, &r)
 }
 
@@ -37,6 +38,7 @@ func DecodeTeamInfo(payload []byte) (TeamInfo, error) {
 	r.Reset(payload)
 	m := TeamInfo{Slot: r.ReadUint8()}
 	m.Team = knownTeams.get(cstring(&r, payload))
+
 	return m, finish(NameTeamInfo, &r)
 }
 
@@ -64,6 +66,7 @@ func DecodeScoreInfo(payload []byte) (ScoreInfo, error) {
 		ClassID: r.ReadInt16(),
 		TeamID:  r.ReadInt16(),
 	}
+
 	return m, finish(NameScoreInfo, &r)
 }
 
@@ -89,6 +92,7 @@ func DecodeScoreAttrib(payload []byte) (ScoreAttrib, error) {
 	var r bitio.Reader
 	r.Reset(payload)
 	m := ScoreAttrib{Slot: r.ReadUint8(), Flags: r.ReadUint8()}
+
 	return m, finish(NameScoreAttrib, &r)
 }
 
@@ -123,14 +127,17 @@ type TextMsg struct {
 func DecodeTextMsg(payload []byte) (TextMsg, error) {
 	var r bitio.Reader
 	r.Reset(payload)
+
 	m := TextMsg{Dest: r.ReadUint8()}
 	if r.BytesLeft() > 0 {
 		m.Text = knownTextKeys.get(cstring(&r, payload))
 	}
+
 	for m.ArgCount < MaxTextMsgArgs && r.Err() == nil && r.BytesLeft() > 0 {
 		m.Args[m.ArgCount] = knownTextKeys.get(cstring(&r, payload))
 		m.ArgCount++
 	}
+
 	return m, finish(NameTextMsg, &r)
 }
 
@@ -155,6 +162,7 @@ func DecodeSendAudio(payload []byte) (SendAudio, error) {
 	m := SendAudio{Sender: r.ReadUint8()}
 	m.Code = knownAudio.get(cstring(&r, payload))
 	m.Pitch = r.ReadInt16()
+
 	return m, finish(NameSendAudio, &r)
 }
 
@@ -167,6 +175,7 @@ func DecodeRoundTime(payload []byte) (RoundTime, error) {
 	var r bitio.Reader
 	r.Reset(payload)
 	m := RoundTime{Seconds: r.ReadInt16()}
+
 	return m, finish(NameRoundTime, &r)
 }
 
@@ -184,6 +193,7 @@ func DecodeHealth(payload []byte) (Health, error) {
 	var r bitio.Reader
 	r.Reset(payload)
 	m := Health{HP: r.ReadUint8()}
+
 	return m, finish(NameHealth, &r)
 }
 
@@ -198,6 +208,7 @@ func DecodeMoney(payload []byte) (Money, error) {
 	var r bitio.Reader
 	r.Reset(payload)
 	m := Money{Amount: r.ReadInt32(), Track: r.ReadUint8() != 0}
+
 	return m, finish(NameMoney, &r)
 }
 
@@ -213,6 +224,7 @@ func DecodeStatusValue(payload []byte) (StatusValue, error) {
 	var r bitio.Reader
 	r.Reset(payload)
 	m := StatusValue{Flag: r.ReadUint8(), Value: r.ReadInt16()}
+
 	return m, finish(NameStatusValue, &r)
 }
 
@@ -238,6 +250,7 @@ func DecodeBombDrop(payload []byte) (BombDrop, error) {
 	var r bitio.Reader
 	r.Reset(payload)
 	m := BombDrop{X: r.ReadCoord(), Y: r.ReadCoord(), Z: r.ReadCoord(), Flag: r.ReadUint8()}
+
 	return m, finish(NameBombDrop, &r)
 }
 

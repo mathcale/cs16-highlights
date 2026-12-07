@@ -20,9 +20,11 @@ func (w *bitWriter) bits(v uint32, n uint) {
 		if w.nbit%8 == 0 {
 			w.buf = append(w.buf, 0)
 		}
+
 		if v>>i&1 == 1 {
 			w.buf[len(w.buf)-1] |= 1 << (w.nbit % 8)
 		}
+
 		w.nbit++
 	}
 }
@@ -33,6 +35,7 @@ func (w *bitWriter) str(s string) {
 	for i := 0; i < len(s); i++ {
 		w.bits(uint32(s[i]), 8)
 	}
+
 	w.bits(0, 8)
 }
 
@@ -47,6 +50,7 @@ func cat(parts ...[]byte) []byte {
 	for _, p := range parts {
 		out = append(out, p...)
 	}
+
 	return out
 }
 
@@ -55,6 +59,7 @@ func zstr(s string) []byte { return append([]byte(s), 0) }
 func fixedName(s string) []byte {
 	b := make([]byte, 16)
 	copy(b, s)
+
 	return b
 }
 
@@ -83,6 +88,7 @@ func deltaDescMsg(name string, fields []delta.Field) []byte {
 		w.bits(uint32(int32(f.Multiplier*4000)), 32)
 		w.bits(uint32(int32(4000)), 32)
 	}
+
 	return cat(u8(MsgDeltaDescription), zstr(name), u16(uint16(len(fields))), w.buf)
 }
 
@@ -92,9 +98,12 @@ func TestParserSuite(t *testing.T) { suite.Run(t, new(ParserSuite)) }
 
 func (s *ParserSuite) TestSimpleMessages() {
 	s.Run("should deliver time, print and setview", func() {
-		var gotTime float32
-		var gotPrint string
-		var gotView int
+		var (
+			gotTime  float32
+			gotPrint string
+			gotView  int
+		)
+
 		p := NewParser(Hooks{
 			Time:    func(t float32) { gotTime = t },
 			Print:   func(str string) { gotPrint = str },
@@ -131,6 +140,7 @@ func (s *ParserSuite) TestSimpleMessages() {
 func (s *ParserSuite) TestServerInfo() {
 	s.Run("should decode serverinfo and expose the recorder slot", func() {
 		var si ServerInfo
+
 		p := NewParser(Hooks{ServerInfo: func(v ServerInfo) { si = v }})
 		s.Require().NoError(p.Parse(serverInfoMsg(48, 20, 4, "maps/de_dust2.bsp")))
 		s.Equal("de_dust2", si.MapName)
@@ -163,6 +173,7 @@ func (s *ParserSuite) TestServerInfo() {
 func (s *ParserSuite) TestUpdateUserInfo() {
 	s.Run("should decode name, model and steam id", func() {
 		var u UserInfo
+
 		p := NewParser(Hooks{UserInfo: func(v UserInfo) { u = v }})
 		info := `\name\Bob\model\leet\*sid\76561190000000000`
 		msg := cat(u8(MsgUpdateUserInfo, 2), u32(9), zstr(info), make([]byte, 16))
@@ -186,10 +197,18 @@ func (s *ParserSuite) TestUpdateUserInfo() {
 func (s *ParserSuite) TestUserMessages() {
 	s.Run("should deliver only wanted messages and ask once", func() {
 		asked := map[string]int{}
-		var got []string
-		var data []byte
+
+		var (
+			got  []string
+			data []byte
+		)
+
 		p := NewParser(Hooks{
-			WantUserMessage: func(n string) bool { asked[n]++; return n == "DeathMsg" },
+			WantUserMessage: func(n string) bool {
+				asked[n]++
+
+				return n == "DeathMsg"
+			},
 			UserMessage: func(n string, d []byte) {
 				got = append(got, n)
 				data = append(data[:0], d...)
@@ -214,6 +233,7 @@ func (s *ParserSuite) TestUserMessages() {
 
 	s.Run("should read the length of variable size messages", func() {
 		var data []byte
+
 		p := NewParser(Hooks{UserMessage: func(_ string, d []byte) { data = append(data, d...) }})
 		msg := cat(newUserMsgMsg(90, 255, "TextMsg"), u8(90, 3, 7, 8, 9), u8(90, 0))
 		s.Require().NoError(p.Parse(msg))
@@ -242,6 +262,7 @@ func (s *ParserSuite) TestTempEntity() {
 			if n < 0 {
 				continue
 			}
+
 			msg := cat(u8(MsgTempEntity, byte(typ)), make([]byte, n), u8(MsgNop))
 			p := NewParser(Hooks{})
 			s.Require().NoError(p.Parse(msg), "type %d", typ)
@@ -251,6 +272,7 @@ func (s *ParserSuite) TestTempEntity() {
 
 	s.Run("should handle bsp decals with and without a model", func() {
 		short := cat(u8(MsgTempEntity, teBSPDecal), make([]byte, 8), u16(0), u8(MsgNop))
+
 		long := cat(u8(MsgTempEntity, teBSPDecal), make([]byte, 8), u16(5), u16(1), u8(MsgNop))
 		for _, m := range [][]byte{short, long} {
 			p := NewParser(Hooks{})
@@ -262,10 +284,12 @@ func (s *ParserSuite) TestTempEntity() {
 	s.Run("should handle text messages with the fade effect", func() {
 		for _, effect := range []byte{0, 2} {
 			head := cat(u8(MsgTempEntity, teTextMessage, 1), u16(0), u16(0), u8(effect))
+
 			msg := cat(head, make([]byte, 14))
 			if effect == 2 {
 				msg = cat(msg, u16(0))
 			}
+
 			msg = cat(msg, zstr("text"), u8(MsgNop))
 			p := NewParser(Hooks{})
 			s.Require().NoError(p.Parse(msg))
@@ -286,6 +310,7 @@ func (s *ParserSuite) TestBitMessages() {
 		w.bits(3, 24)
 		w.bits(0, 1)
 		w.align()
+
 		p := NewParser(Hooks{})
 		s.Require().NoError(p.Parse(cat(u8(MsgPings), w.buf, u8(MsgNop))))
 		s.Equal(uint64(1), p.Stats().Messages[MsgNop])
@@ -313,6 +338,7 @@ func (s *ParserSuite) TestErrors() {
 
 	s.Run("should report id, name and offset", func() {
 		err := NewParser(Hooks{}).Parse(cat(u8(MsgNop, MsgNop), u8(MsgTime), u8(1)))
+
 		var me *MessageError
 		s.Require().ErrorAs(err, &me)
 		s.Equal(MsgTime, me.ID)

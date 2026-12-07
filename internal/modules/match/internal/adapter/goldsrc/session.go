@@ -20,11 +20,9 @@ type scoreKey struct {
 	valid         bool
 }
 
-// session holds what the hooks and the frame loop share while one demo streams.
 type session struct {
-	yield func(port.Event) error
-	err   error
-	// halted is set when yield refused an event: nothing more is delivered.
+	yield  func(port.Event) error
+	err    error
 	halted bool
 
 	open     bool
@@ -45,6 +43,7 @@ func (s *session) emit(ev port.Event) {
 	if s.halted {
 		return
 	}
+
 	if err := s.yield(ev); err != nil {
 		s.halted = true
 		s.fail(err)
@@ -62,8 +61,6 @@ func (s *session) hooks() svc.Hooks {
 	}
 }
 
-// frame tracks the demo clock. Events carry the frame time minus the time of the DemoStart
-// frame, and 0 while the map is still loading.
 func (s *session) frame(f *demo.Frame) {
 	switch f.Type {
 	case demo.FrameDemoStart:
@@ -76,19 +73,21 @@ func (s *session) frame(f *demo.Frame) {
 		if !s.playing {
 			return
 		}
+
 		if f.Time < s.raw-timeJump {
 			s.emit(port.Note{Stamp: s.stamp(), Text: fmt.Sprintf(
 				"frame time restarted from %.1fs to %.1fs without a new map: the demo was cut "+
 					"in the middle of a map change, the rest is ignored", s.raw-s.base, f.Time)})
 			s.endMatch(false)
+
 			return
 		}
+
 		s.raw = f.Time
 		s.now = seconds(max(f.Time-s.base, 0))
 	}
 }
 
-// slot converts a 1-based slot number; the parser bounds it by the 32 client limit.
 func slot(n int) domain.Slot { return domain.Slot(n) } //nolint:gosec // bounded by MaxClients
 
 func seconds(t float32) time.Duration { return time.Duration(float64(t) * float64(time.Second)) }
@@ -97,6 +96,7 @@ func (s *session) endMatch(truncated bool) {
 	if !s.open {
 		return
 	}
+
 	s.open, s.playing = false, false
 	s.emit(port.MatchEnded{Stamp: s.stamp(), Truncated: truncated})
 }
@@ -115,10 +115,13 @@ func (s *session) userInfo(u svc.UserInfo) {
 	if !s.open || u.HLTV {
 		return
 	}
+
 	if !u.Active() {
 		s.emit(port.PlayerLeft{Stamp: s.stamp(), Slot: slot(u.Slot)})
+
 		return
 	}
+
 	s.emit(port.PlayerInfo{
 		Stamp: s.stamp(), Slot: slot(u.Slot), UserID: u.UserID, Name: u.Name,
 		SteamID: u.SteamID,
@@ -139,6 +142,7 @@ func (s *session) userMessage(name string, data []byte) {
 	if !s.open {
 		return
 	}
+
 	switch name {
 	case usermsg.NameDeathMsg:
 		s.deathMsg(data)
@@ -164,6 +168,7 @@ func (s *session) deathMsg(data []byte) {
 	if err != nil {
 		return
 	}
+
 	s.emit(port.Kill{
 		Stamp: s.stamp(), Killer: domain.Slot(m.Killer), Victim: domain.Slot(m.Victim),
 		Headshot: m.Headshot, Weapon: lower(m.Weapon),
@@ -176,16 +181,17 @@ func (s *session) teamInfo(data []byte) {
 	}
 }
 
-// scoreInfo is sent on every scoreboard refresh, so repeats are dropped here.
 func (s *session) scoreInfo(data []byte) {
 	m, err := usermsg.DecodeScoreInfo(data)
 	if err != nil {
 		return
 	}
+
 	k := scoreKey{frags: m.Frags, deaths: m.Deaths, valid: true}
 	if s.lastSeen[m.Slot] == k {
 		return
 	}
+
 	s.lastSeen[m.Slot] = k
 	s.emit(port.Score{
 		Stamp: s.stamp(), Slot: domain.Slot(m.Slot), Frags: int(m.Frags), Deaths: int(m.Deaths),
@@ -198,10 +204,12 @@ func (s *session) textMsg(data []byte) {
 	if len(data) < 2 || data[1] != '#' {
 		return
 	}
+
 	m, err := usermsg.DecodeTextMsg(data)
 	if err != nil {
 		return
 	}
+
 	if winner, reason, ok := m.RoundEnd(); ok {
 		s.roundEnd(winner, reason, port.RoundEndFromText)
 	}
@@ -211,10 +219,12 @@ func (s *session) sendAudio(data []byte) {
 	if len(data) < 4 || data[1] != '%' {
 		return
 	}
+
 	m, err := usermsg.DecodeSendAudio(data)
 	if err != nil {
 		return
 	}
+
 	if winner, reason, ok := usermsg.RoundEndFromSendAudio(m.Code); ok {
 		s.roundEnd(winner, reason, port.RoundEndFromAudio)
 	}
@@ -224,6 +234,7 @@ func (s *session) roundEnd(w usermsg.Team, r usermsg.RoundEndReason, src port.Ro
 	if r == usermsg.ReasonGameOver {
 		return
 	}
+
 	s.emit(port.RoundEnded{
 		Stamp: s.stamp(), Winner: team(w), Reason: roundEndReason(r),
 		ResetsScores: r.ResetsScores(), Source: src,

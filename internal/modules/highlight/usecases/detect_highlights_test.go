@@ -24,12 +24,13 @@ func (s *DetectHighlightsSuite) run(m *md.Match) []domain.Highlight {
 	s.T().Helper()
 	got, err := s.uc.Execute(context.Background(), DetectInput{Match: m})
 	s.Require().NoError(err)
+
 	return got
 }
 
 func (s *DetectHighlightsSuite) match() *md.Match {
 	return fx.NewMatch().
-		Round(1, ct, elm, // 4K with AK-47 in a clean chain, an ace is not reached.
+		Round(1, ct, elm,
 			fx.K(10, 1, 6, "ak47"), fx.K(11, 1, 7, "ak47"), fx.K(12, 1, 8, "ak47"),
 			fx.K(13, 1, 9, "ak47"), fx.K(40, 2, 10, "ak47")).
 		Round(2, ter, elm, fx.K(10, 6, 1, "ak47"), fx.K(15, 6, 2, "ak47")).
@@ -50,6 +51,7 @@ func (s *DetectHighlightsSuite) TestRanksByScoreThenTime() {
 	s.Equal("4K with AK-47", got[1].Title)
 	s.Equal(domain.KindKnifeKill, got[2].Kind)
 	s.Equal(3, got[2].Round)
+
 	for _, h := range got {
 		s.Equal(fx.RecorderSlot, h.Player)
 		s.NotEmpty(h.ID)
@@ -61,6 +63,7 @@ func (s *DetectHighlightsSuite) TestIDsAreDeterministicAndUnique() {
 	a, b := s.run(s.match()), s.run(s.match())
 
 	s.Equal(a, b)
+
 	seen := map[string]bool{}
 	for _, h := range a {
 		s.False(seen[h.ID])
@@ -109,8 +112,6 @@ func (s *DetectHighlightsSuite) TestMinScoreFiltersAndMergeKeepsOpeningKills() {
 }
 
 func (s *DetectHighlightsSuite) TestMergeBonusDoesNotPromoteWeakClips() {
-	// The player makes the first and the last kill of the round, 5 s apart: the opening kill
-	// (8) and the round winning kill (9) merge to 14, but neither is a highlight on its own.
 	m := fx.NewMatch().Round(1, ct, elm,
 		fx.K(10, 1, 6, "ak47"), fx.K(12, 2, 7, "ak47"), fx.K(13, 3, 8, "ak47"),
 		fx.K(14, 4, 9, "ak47"), fx.K(15, 1, 10, "ak47")).Build()
@@ -231,6 +232,7 @@ func (s *DetectHighlightsSuite) TestNonRoundBasedKeepsMultiKillsAndCapsClips() {
 	got := s.run(m)
 
 	s.Require().Len(got, 2)
+
 	for _, h := range got {
 		s.LessOrEqual(h.Duration(), sec(30))
 		s.NotEqual(domain.KindAce, h.Kind)
@@ -253,6 +255,7 @@ func (s *DetectHighlightsSuite) TestPoolServerFiveKillsIsA5KNotAnAce() {
 	for slot := md.Slot(11); slot <= 15; slot++ {
 		b.AddPlayer(slot, ter)
 	}
+
 	b.Round(1, ct, elm,
 		fx.K(10, 1, 6, "ak47"), fx.K(30, 1, 7, "ak47"), fx.K(50, 1, 8, "ak47"),
 		fx.K(60, 1, 9, "ak47"), fx.K(70, 1, 10, "ak47")).AutoRoster()

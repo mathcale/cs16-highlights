@@ -9,19 +9,14 @@ import (
 	"github.com/mathcale/cs16-highlights/internal/modules/match/domain"
 )
 
-// Event is one thing that happened in a demo. At is the demo time relative to the start of
-// the playback of the match the event belongs to (0 for events sent while the map loads).
 type Event interface {
 	At() time.Duration
 }
 
-// Stamp is embedded by every event to carry its demo time.
 type Stamp struct{ Time time.Duration }
 
 func (s Stamp) At() time.Duration { return s.Time }
 
-// MatchStarted opens a new match: the server announced a map. Events up to PlaybackStarted
-// describe the state the match is in when playback begins.
 type MatchStarted struct {
 	Stamp
 	Map        string
@@ -29,8 +24,6 @@ type MatchStarted struct {
 	MaxClients int
 }
 
-// PlaybackStarted says the demo starts playing the match. Events before it only update the
-// roster, teams and scores.
 type PlaybackStarted struct{ Stamp }
 
 type PlayerInfo struct {
@@ -41,7 +34,6 @@ type PlayerInfo struct {
 	SteamID string
 }
 
-// PlayerLeft says the slot no longer holds a connected player (its userinfo was cleared).
 type PlayerLeft struct {
 	Stamp
 	Slot domain.Slot
@@ -96,21 +88,16 @@ type Score struct {
 	Deaths int
 }
 
-// Note carries something the source noticed that the user should know about.
 type Note struct {
 	Stamp
 	Text string
 }
 
-// MatchEnded closes the current match. Truncated is true when the demo was cut short.
 type MatchEnded struct {
 	Stamp
 	Truncated bool
 }
 
-// EventSource streams the events of one demo in order. yield may return an error to stop the
-// stream; Stream then returns it. Errors for a missing, foreign or unsupported demo wrap the
-// match domain sentinels.
 type EventSource interface {
 	Stream(ctx context.Context, path string, yield func(Event) error) error
 }

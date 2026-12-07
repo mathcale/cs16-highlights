@@ -26,11 +26,11 @@ func NewGetDemoUseCase(
 	return &GetDemoUseCase{loader{source: source, reader: reader, cache: cache, policy: policy}}
 }
 
-// Execute returns the metadata of one demo. Unlike a scan, a read failure is an error here.
 func (uc *GetDemoUseCase) Execute(ctx context.Context, in GetDemoInput) (domain.DemoFile, error) {
 	if err := ctx.Err(); err != nil {
 		return domain.DemoFile{}, err
 	}
+
 	info, err := uc.source.Stat(in.Path)
 	if err != nil {
 		if isNotExist(err) {
@@ -38,11 +38,14 @@ func (uc *GetDemoUseCase) Execute(ctx context.Context, in GetDemoInput) (domain.
 				fmt.Errorf("%w: %s", domain.ErrDemoNotFound, in.Path), apperror.KindNotFound,
 				"get demo")
 		}
+
 		return domain.DemoFile{}, apperror.New(err, apperror.KindInternal, "stat demo")
 	}
+
 	d := uc.load(ctx, info)
 	if d.Err != "" {
 		return d, apperror.New(fmt.Errorf("%s", d.Err), apperror.KindInvalid, "read demo")
 	}
+
 	return d, nil
 }

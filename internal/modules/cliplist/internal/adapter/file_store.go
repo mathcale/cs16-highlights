@@ -48,51 +48,64 @@ func (s *FileStore) Load(key domain.ListKey) (domain.ClipList, error) {
 	if err != nil {
 		return domain.ClipList{}, err
 	}
+
 	data, err := os.ReadFile(path) //nolint:gosec // the name is a hash under the store directory
 	if errors.Is(err, fs.ErrNotExist) {
 		return domain.ClipList{}, domain.ErrNotFound
 	}
+
 	if err != nil {
 		return domain.ClipList{}, fmt.Errorf("read clip list: %w", err)
 	}
+
 	var rec fileRecord
 	if err := json.Unmarshal(data, &rec); err != nil {
 		return domain.ClipList{}, fmt.Errorf("decode clip list %s: %w", path, err)
 	}
+
 	return toDomain(rec), nil
 }
 
-// Save writes through a temporary file so a crash never leaves a half-written list.
 func (s *FileStore) Save(key domain.ListKey, list domain.ClipList) error {
 	path, err := s.path(key)
 	if err != nil {
 		return err
 	}
+
 	if err = os.MkdirAll(s.dir, dirPerm); err != nil {
 		return fmt.Errorf("create clip list dir: %w", err)
 	}
+
 	data, err := json.MarshalIndent(toRecord(list), "", "  ")
 	if err != nil {
 		return fmt.Errorf("encode clip list: %w", err)
 	}
+
 	tmp, err := os.CreateTemp(s.dir, ".clips-*.tmp")
 	if err != nil {
 		return fmt.Errorf("create temp clip list: %w", err)
 	}
+
 	defer func() { _ = os.Remove(tmp.Name()) }()
+
 	if _, err := tmp.Write(data); err != nil {
 		_ = tmp.Close()
+
 		return fmt.Errorf("write clip list: %w", err)
 	}
+
 	if err := tmp.Close(); err != nil {
 		return fmt.Errorf("close clip list: %w", err)
 	}
+
 	if err := os.Chmod(tmp.Name(), filePerm); err != nil {
 		return fmt.Errorf("chmod clip list: %w", err)
 	}
+
 	if err := os.Rename(tmp.Name(), path); err != nil {
 		return fmt.Errorf("replace clip list: %w", err)
 	}
+
 	return nil
 }
 
@@ -101,11 +114,14 @@ func (s *FileStore) path(key domain.ListKey) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("resolve demo path: %w", err)
 	}
+
 	name := abs
 	if key.Match > 0 {
 		name = fmt.Sprintf("%s#%d", abs, key.Match)
 	}
+
 	sum := sha1.Sum([]byte(name)) //nolint:gosec // see the import
+
 	return filepath.Join(s.dir, hex.EncodeToString(sum[:])+".json"), nil
 }
 
@@ -118,6 +134,7 @@ func toRecord(list domain.ClipList) fileRecord {
 			TransitionDuration: c.Transition.Duration.Seconds(),
 		}
 	}
+
 	return rec
 }
 
@@ -132,6 +149,7 @@ func toDomain(rec fileRecord) domain.ClipList {
 			},
 		}
 	}
+
 	return list
 }
 

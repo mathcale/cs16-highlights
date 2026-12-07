@@ -44,28 +44,36 @@ func (s *ClipListSuite) TestLoad() {
 		s.Require().NoError(err)
 		s.Equal(s.list, got)
 	})
+
 	s.Run("should return an empty list when nothing was saved", func() {
-		s.store.On("Load", domain.ListKey{DemoPath: "/new.dem"}).Return(nil, domain.ErrNotFound).Once()
+		s.store.On("Load", domain.ListKey{DemoPath: "/new.dem"}).
+			Return(nil, domain.ErrNotFound).
+			Once()
 
 		got, err := s.load.Execute(ctx, LoadInput{DemoPath: "/new.dem"})
 
 		s.Require().NoError(err)
 		s.Empty(got.Clips)
 	})
+
 	s.Run("should reject an empty path", func() {
 		_, err := s.load.Execute(ctx, LoadInput{})
 
 		s.Require().ErrorIs(err, domain.ErrEmptyDemoPath)
 		s.Equal(apperror.KindInvalid, apperror.KindOf(err))
 	})
+
 	s.Run("should wrap a store failure", func() {
-		s.store.On("Load", domain.ListKey{DemoPath: "/bad.dem"}).Return(nil, errors.New("io")).Once()
+		s.store.On("Load", domain.ListKey{DemoPath: "/bad.dem"}).
+			Return(nil, errors.New("io")).
+			Once()
 
 		_, err := s.load.Execute(ctx, LoadInput{DemoPath: "/bad.dem"})
 
 		s.Require().Error(err)
 		s.Equal(apperror.KindInternal, apperror.KindOf(err))
 	})
+
 	s.Run("should key the list by match", func() {
 		key := domain.ListKey{DemoPath: "/m.dem", Match: 2}
 		s.store.On("Load", key).Return(s.list, nil).Once()
@@ -75,12 +83,14 @@ func (s *ClipListSuite) TestLoad() {
 		s.Require().NoError(err)
 		s.Equal(s.list, got)
 	})
+
 	s.Run("should reject a negative match", func() {
 		_, err := s.load.Execute(ctx, LoadInput{DemoPath: "/d.dem", Match: -1})
 
 		s.Require().ErrorIs(err, domain.ErrInvalidMatch)
 		s.Equal(apperror.KindInvalid, apperror.KindOf(err))
 	})
+
 	s.Run("should honour a cancelled context", func() {
 		cancelled, cancel := context.WithCancel(ctx)
 		cancel()
@@ -100,6 +110,7 @@ func (s *ClipListSuite) TestSave() {
 		s.Require().NoError(s.save.Execute(ctx, SaveInput{DemoPath: "/d.dem", List: s.list}))
 		s.store.AssertExpectations(s.T())
 	})
+
 	s.Run("should reject an invalid list without touching the store", func() {
 		bad := domain.ClipList{Clips: []domain.Clip{{ID: "x"}}}
 
@@ -109,11 +120,13 @@ func (s *ClipListSuite) TestSave() {
 		s.Equal(apperror.KindInvalid, apperror.KindOf(err))
 		s.store.AssertNotCalled(s.T(), "Save", domain.ListKey{DemoPath: "/other.dem"}, bad)
 	})
+
 	s.Run("should reject an empty path", func() {
 		err := s.save.Execute(ctx, SaveInput{List: s.list})
 
 		s.Require().ErrorIs(err, domain.ErrEmptyDemoPath)
 	})
+
 	s.Run("should key the list by match", func() {
 		key := domain.ListKey{DemoPath: "/m.dem", Match: 1}
 		s.store.On("Save", key, s.list).Return(nil).Once()
@@ -122,13 +135,17 @@ func (s *ClipListSuite) TestSave() {
 			SaveInput{DemoPath: "/m.dem", Match: 1, List: s.list}))
 		s.store.AssertExpectations(s.T())
 	})
+
 	s.Run("should reject a negative match", func() {
 		err := s.save.Execute(ctx, SaveInput{DemoPath: "/d.dem", Match: -1, List: s.list})
 
 		s.Require().ErrorIs(err, domain.ErrInvalidMatch)
 	})
+
 	s.Run("should wrap a store failure", func() {
-		s.store.On("Save", domain.ListKey{DemoPath: "/bad.dem"}, s.list).Return(errors.New("disk full")).Once()
+		s.store.On("Save", domain.ListKey{DemoPath: "/bad.dem"}, s.list).
+			Return(errors.New("disk full")).
+			Once()
 
 		err := s.save.Execute(ctx, SaveInput{DemoPath: "/bad.dem", List: s.list})
 

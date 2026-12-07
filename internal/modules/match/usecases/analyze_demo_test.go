@@ -96,6 +96,7 @@ func (s *AnalyzeDemoSuite) TestErrors() {
 
 			s.Require().Error(err)
 			s.Equal(c.kind, apperror.KindOf(err))
+
 			if c.is != nil {
 				s.ErrorIs(err, c.is)
 			}

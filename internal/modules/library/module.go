@@ -13,8 +13,6 @@ type Module struct {
 	GetDemo     *usecases.GetDemoUseCase
 }
 
-// Config selects the junk policy. Everything else is wired with the local adapters: the
-// filesystem, the goldsrc demo reader and an in-memory metadata cache.
 type Config struct {
 	Policy domain.JunkPolicy
 }
@@ -25,6 +23,7 @@ func New(cfg Config) *Module {
 		reader port.MetadataReader = adapter.NewDemoReader()
 		cache  port.MetadataCache  = adapter.NewMemoryCache()
 	)
+
 	return &Module{
 		ScanLibrary: usecases.NewScanLibraryUseCase(source, reader, cache, cfg.Policy),
 		GetDemo:     usecases.NewGetDemoUseCase(source, reader, cache, cfg.Policy),

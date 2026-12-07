@@ -9,8 +9,6 @@ import (
 	"github.com/mathcale/cs16-highlights/internal/modules/cliplist/usecases"
 )
 
-// ClipService persists the clip list the user builds for each match of a demo.
-// Match is the index of the match in the demo's analysis; 0 is the first.
 type ClipService struct {
 	load *usecases.LoadClipListUseCase
 	save *usecases.SaveClipListUseCase
@@ -24,8 +22,6 @@ type ClipList struct {
 	Clips []ClipDTO `json:"clips"`
 }
 
-// ClipDTO times are demo seconds. Source is a highlight id or "manual". Transition names the
-// join to the next clip; TransitionDuration is in seconds.
 type ClipDTO struct {
 	ID                 string  `json:"id"`
 	Start              float64 `json:"start"`
@@ -36,13 +32,14 @@ type ClipDTO struct {
 	TransitionDuration float64 `json:"transitionDuration"`
 }
 
-// Load returns the saved clip list of a demo match, empty when there is none.
 func (s *ClipService) Load(demoPath string, match int) (ClipList, error) {
 	in := usecases.LoadInput{DemoPath: demoPath, Match: match}
+
 	list, err := s.load.Execute(context.Background(), in)
 	if err != nil {
 		return ClipList{}, err
 	}
+
 	out := ClipList{Clips: make([]ClipDTO, len(list.Clips))}
 	for i, c := range list.Clips {
 		out.Clips[i] = ClipDTO{
@@ -51,10 +48,10 @@ func (s *ClipService) Load(demoPath string, match int) (ClipList, error) {
 			TransitionDuration: c.Transition.Duration.Seconds(),
 		}
 	}
+
 	return out, nil
 }
 
-// Save replaces the clip list of a demo match.
 func (s *ClipService) Save(demoPath string, match int, list ClipList) error {
 	clips := domain.ClipList{Clips: make([]domain.Clip, len(list.Clips))}
 	for i, c := range list.Clips {
@@ -66,7 +63,9 @@ func (s *ClipService) Save(demoPath string, match int, list ClipList) error {
 			},
 		}
 	}
+
 	in := usecases.SaveInput{DemoPath: demoPath, Match: match, List: clips}
+
 	return s.save.Execute(context.Background(), in)
 }
 

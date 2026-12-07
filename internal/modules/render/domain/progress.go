@@ -8,8 +8,6 @@ const (
 	StageDone    Stage = "done"
 )
 
-// Progress reports where a render is. Clip counts from 1; Frame and Frames only mean something
-// while capturing.
 type Progress struct {
 	Stage  Stage
 	Clip   int

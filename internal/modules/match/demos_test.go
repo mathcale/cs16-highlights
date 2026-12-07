@@ -22,14 +22,15 @@ import (
 
 func demoDir(tb testing.TB) string {
 	tb.Helper()
+
 	dir := os.Getenv("CS16_DEMO_DIR")
 	if dir == "" {
 		tb.Skip("CS16_DEMO_DIR is not set")
 	}
+
 	return dir
 }
 
-// scoreTap records the recorder's scoreboard per match while events flow to the use case.
 type scoreTap struct {
 	inner   port.EventSource
 	matches []tapMatch
@@ -40,15 +41,15 @@ type tapMatch struct {
 	first, last int
 	haveFirst   bool
 	playing     bool
-	// steps counts scoreboard changes of exactly +1 for the recorder while playing: the
-	// signature of one kill, unlike bomb points (+3) or a score reset.
-	steps int
+	steps       int
 }
 
 func (t *scoreTap) Stream(ctx context.Context, path string, yield func(port.Event) error) error {
 	t.matches = nil
+
 	return t.inner.Stream(ctx, path, func(ev port.Event) error {
 		t.observe(ev)
+
 		return yield(ev)
 	})
 }
@@ -64,11 +65,13 @@ func (t *scoreTap) observe(ev port.Event) {
 		if e.Slot != m.recorder {
 			return
 		}
+
 		if !m.haveFirst {
 			m.first, m.haveFirst = e.Frags, true
 		} else if m.playing && e.Frags == m.last+1 {
 			m.steps++
 		}
+
 		m.last = e.Frags
 	case port.RoundEnded:
 		m := &t.matches[len(t.matches)-1]
@@ -78,16 +81,17 @@ func (t *scoreTap) observe(ev port.Event) {
 	}
 }
 
-// fragsFromKills is the scoreboard change the recorder's kills since the last restart explain.
 func fragsFromKills(m *domain.Match) (frags, kills int) {
 	var since time.Duration
 	if n := len(m.Restarts); n > 0 {
 		since = m.Restarts[n-1]
 	}
+
 	for _, k := range m.Kills {
 		if k.Time < since {
 			continue
 		}
+
 		switch {
 		case k.Killer == m.Recorder && k.Victim != m.Recorder && !k.TeamKill():
 			frags++
@@ -98,16 +102,19 @@ func fragsFromKills(m *domain.Match) (frags, kills int) {
 			frags--
 		}
 	}
+
 	return frags, kills
 }
 
 func enemyKills(m *domain.Match) int {
 	n := 0
+
 	for _, k := range m.Kills {
 		if k.Killer == m.Recorder && !k.Suicide() && !k.TeamKill() {
 			n++
 		}
 	}
+
 	return n
 }
 
@@ -128,36 +135,49 @@ func (s *RealDemosSuite) TestInvariantsOnEveryDemo() {
 	tap := &scoreTap{inner: goldsrc.New(nil)}
 	uc := usecases.NewAnalyzeDemoUseCase(tap)
 	diffs, stepDiffs := map[int]int{}, map[int]int{}
-	var notRound []string
-	var demosWithoutMatch, totalMatches, multi, nameless, withWarn int
+
+	var (
+		notRound                                                   []string
+		demosWithoutMatch, totalMatches, multi, nameless, withWarn int
+	)
 
 	for _, p := range paths {
 		name := filepath.Base(p)
 		out, err := uc.Execute(context.Background(), usecases.AnalyzeInput{Path: p})
 		s.Require().NoError(err, name)
+
 		if len(out.Matches) == 0 {
 			demosWithoutMatch++
+
 			s.T().Logf("%s: no playback (%v)", name, out.Warnings)
 		}
+
 		if len(out.Matches) > 1 {
 			multi++
 		}
+
 		for i := range out.Matches {
 			m := &out.Matches[i]
 			totalMatches++
+
 			s.checkMatch(name, m)
+
 			if !m.RoundBased {
 				notRound = append(notRound, fmt.Sprintf("%s#%d(%s)", name, m.Index, m.Map))
 			}
+
 			if len(m.Warnings) > 0 {
 				withWarn++
+
 				s.T().Logf("%s #%d %s: %s", name, m.Index, m.Map, strings.Join(m.Warnings, "; "))
 			}
+
 			for _, pl := range m.Players {
 				if pl.Name == "" {
 					nameless++
 				}
 			}
+
 			if tm := tap.matches; i < len(tm) || len(tm) > 0 {
 				d, sd := s.scoreDiff(name, tap, m)
 				diffs[d]++
@@ -181,19 +201,20 @@ func (s *RealDemosSuite) TestInvariantsOnEveryDemo() {
 		"score resets and mods make this one noisy), per match: %s", histogram(diffs))
 }
 
-// scoreDiff compares the recorder's kills with the scoreboard. The tap lists every match that
-// started, including those without playback, so match by position among playing ones.
 func (s *RealDemosSuite) scoreDiff(name string, tap *scoreTap, m *domain.Match) (int, int) {
 	s.T().Helper()
+
 	var playing []tapMatch
 	for _, tm := range tap.matches {
 		if tm.playing {
 			playing = append(playing, tm)
 		}
 	}
+
 	s.Require().Greater(len(playing), m.Index, name)
 	tm := playing[m.Index]
 	frags, _ := fragsFromKills(m)
+
 	return frags - (tm.last - tm.first), enemyKills(m) - tm.steps
 }
 
@@ -202,28 +223,33 @@ func histogram(h map[int]int) string {
 	for k := range h {
 		keys = append(keys, k)
 	}
+
 	sort.Ints(keys)
+
 	var b strings.Builder
 	for _, k := range keys {
 		fmt.Fprintf(&b, "[%+d: %d] ", k, h[k])
 	}
+
 	return b.String()
 }
 
 var rosterSizes = map[string]int{}
 
-// teamless counts kill participants whose team is unknowable (see checkMatch).
 var teamless int
 
 func (s *RealDemosSuite) checkMatch(name string, m *domain.Match) {
 	s.T().Helper()
+
 	label := fmt.Sprintf("%s #%d", name, m.Index)
 	s.NotEmpty(m.Map, label)
 	s.Positive(m.Duration, label)
 	s.NotEqual(domain.World, m.Recorder, label)
 
 	byNumber := map[int]domain.Round{}
+
 	var prevEnd time.Duration
+
 	for i, r := range m.Rounds {
 		s.Equal(i+1, r.Number, label)
 		s.LessOrEqual(r.Start, r.End, "%s round %d", label, r.Number)
@@ -234,23 +260,37 @@ func (s *RealDemosSuite) checkMatch(name string, m *domain.Match) {
 		s.True(sort.SliceIsSorted(r.Roster, func(a, b int) bool {
 			return r.Roster[a].Slot < r.Roster[b].Slot
 		}), "%s round %d roster unsorted", label, r.Number)
+
 		for _, e := range r.Roster {
 			s.True(e.Team.Playing(), "%s round %d roster has %s", label, r.Number, e.Team)
 		}
-		rosterSizes[fmt.Sprintf("%d", max(r.TeamSize(domain.TeamTerrorist), r.TeamSize(domain.TeamCT)))]++
+
+		largest := max(r.TeamSize(domain.TeamTerrorist), r.TeamSize(domain.TeamCT))
+		rosterSizes[fmt.Sprintf("%d", largest)]++
 	}
+
 	var prevKill time.Duration
+
 	for _, k := range m.Kills {
 		r, ok := byNumber[k.Round]
 		s.True(ok, "%s kill at %s has no round %d", label, k.Time, k.Round)
 		s.GreaterOrEqual(k.Time, r.Start, "%s kill before its round", label)
-		s.LessOrEqual(k.Time, r.End, "%s kill at %s after the end of round %d", label, k.Time, r.Number)
+		s.LessOrEqual(
+			k.Time,
+			r.End,
+			"%s kill at %s after the end of round %d",
+			label,
+			k.Time,
+			r.Number,
+		)
+
 		inRoster := func(sl domain.Slot) bool {
 			for _, e := range r.Roster {
 				if e.Slot == sl {
 					return true
 				}
 			}
+
 			return false
 		}
 		// A POV demo only carries the TeamInfo of changes it saw. A fighter whose team was never
@@ -259,16 +299,32 @@ func (s *RealDemosSuite) checkMatch(name string, m *domain.Match) {
 			p, _ := m.Player(sl)
 			if !kt.Playing() && !p.Team.Playing() {
 				teamless++
+
 				return false
 			}
+
 			return true
 		}
 		if k.Killer != domain.World && checked(k.Killer, k.KillerTeam) {
-			s.True(inRoster(k.Killer), "%s round %d: killer %d not in roster", label, r.Number, k.Killer)
+			s.True(
+				inRoster(k.Killer),
+				"%s round %d: killer %d not in roster",
+				label,
+				r.Number,
+				k.Killer,
+			)
 		}
+
 		if checked(k.Victim, k.VictimTeam) {
-			s.True(inRoster(k.Victim), "%s round %d: victim %d not in roster", label, r.Number, k.Victim)
+			s.True(
+				inRoster(k.Victim),
+				"%s round %d: victim %d not in roster",
+				label,
+				r.Number,
+				k.Victim,
+			)
 		}
+
 		s.GreaterOrEqual(k.Time, prevKill, "%s kills out of order", label)
 		prevKill = k.Time
 		s.LessOrEqual(k.Time, m.Duration, label)
@@ -282,21 +338,30 @@ func (s *RealDemosSuite) checkMatch(name string, m *domain.Match) {
 
 func BenchmarkAnalyzeLargestDemo(b *testing.B) {
 	dir := demoDir(b)
+
 	paths, err := filepath.Glob(filepath.Join(dir, "*.dem"))
 	if err != nil || len(paths) == 0 {
 		b.Skipf("no demos in %s", dir)
 	}
-	var best string
-	var size int64
+
+	var (
+		best string
+		size int64
+	)
+
 	for _, p := range paths {
-		if fi, err := os.Stat(p); err == nil && fi.Size() > size { //nolint:gosec // operator's demo dir
+		fi, err := os.Stat(p) //nolint:gosec // operator's demo dir
+		if err == nil && fi.Size() > size {
 			best, size = p, fi.Size()
 		}
 	}
+
 	mod := New(Deps{})
+
 	b.SetBytes(size)
 	b.ReportAllocs()
 	b.ResetTimer()
+
 	for i := 0; i < b.N; i++ {
 		out, err := mod.AnalyzeDemo.Execute(context.Background(), usecases.AnalyzeInput{Path: best})
 		if err != nil || len(out.Matches) == 0 {
@@ -305,8 +370,6 @@ func BenchmarkAnalyzeLargestDemo(b *testing.B) {
 	}
 }
 
-// leaveTap records, per match with playback (the position Match.Index uses), when each slot's
-// player disconnected or moved to spectators or off every team.
 type leaveTap struct {
 	inner   port.EventSource
 	leaves  []map[domain.Slot][]time.Duration
@@ -315,6 +378,7 @@ type leaveTap struct {
 
 func (t *leaveTap) Stream(ctx context.Context, path string, yield func(port.Event) error) error {
 	t.leaves, t.playing = nil, false
+
 	return t.inner.Stream(ctx, path, func(ev port.Event) error {
 		switch e := ev.(type) {
 		case port.MatchStarted:
@@ -329,6 +393,7 @@ func (t *leaveTap) Stream(ctx context.Context, path string, yield func(port.Even
 				t.leave(e.Slot, e.At())
 			}
 		}
+
 		return yield(ev)
 	})
 }
@@ -344,11 +409,13 @@ func (l *leaveTap) leftDuring(match int, slot domain.Slot, r domain.Round) bool 
 	if match >= len(l.leaves) {
 		return false
 	}
+
 	for _, at := range l.leaves[match][slot] {
 		if at >= r.Start && at <= r.End+time.Second {
 			return true
 		}
 	}
+
 	return false
 }
 
@@ -372,30 +439,40 @@ func (s *RealDemosSuite) TestEliminationRosters() {
 
 	tap := &leaveTap{inner: goldsrc.New(nil)}
 	uc := usecases.NewAnalyzeDemoUseCase(tap)
+
 	var rounds, excused, firstRounds, badRounds, heavyRounds int
+
 	for _, p := range paths {
 		name := filepath.Base(p)
 		out, err := uc.Execute(context.Background(), usecases.AnalyzeInput{Path: p})
 		s.Require().NoError(err, name)
+
 		for i := range out.Matches {
 			m := &out.Matches[i]
+
 			died := map[int]map[domain.Slot]bool{}
 			for _, k := range m.Kills {
 				if died[k.Round] == nil {
 					died[k.Round] = map[domain.Slot]bool{}
 				}
+
 				died[k.Round][k.Victim] = true
 			}
+
 			for pos, r := range m.Rounds {
 				if r.Reason != domain.RoundEndElimination {
 					continue
 				}
+
 				rounds++
+
 				var bad []domain.Slot
+
 				for _, e := range r.Roster {
 					if e.Team != r.Winner.Opponent() || died[r.Number][e.Slot] {
 						continue
 					}
+
 					switch {
 					case pos == 0:
 						firstRounds++
@@ -405,18 +482,23 @@ func (s *RealDemosSuite) TestEliminationRosters() {
 						bad = append(bad, e.Slot)
 					}
 				}
+
 				if len(bad) == 0 {
 					continue
 				}
+
 				badRounds++
+
 				if len(bad) >= 5 {
 					heavyRounds++
 				}
+
 				s.T().Logf("%s #%d round %d (%s won, start %v end %v): %d survivors %v",
 					name, m.Index, r.Number, r.Winner, r.Start, r.End, len(bad), bad)
 			}
 		}
 	}
+
 	s.T().Logf("elimination rounds=%d survivors excused: left=%d first round=%d; "+
 		"rounds with unexplained survivors=%d, with 5 or more=%d",
 		rounds, excused, firstRounds, badRounds, heavyRounds)

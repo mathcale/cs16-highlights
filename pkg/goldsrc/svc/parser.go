@@ -74,11 +74,13 @@ func (p *Parser) ServerTime() float32 { return p.serverTime }
 // UserMessages lists the registered user messages in id order.
 func (p *Parser) UserMessages() []UserMessageInfo {
 	var out []UserMessageInfo
+
 	for id := range p.users {
 		if u := &p.users[id]; u.used {
 			out = append(out, UserMessageInfo{ID: id, Size: u.size, Name: u.name})
 		}
 	}
+
 	return out
 }
 
@@ -89,24 +91,29 @@ func (p *Parser) Parse(msg []byte) error {
 	p.msg = msg
 	p.r.Reset(msg)
 	p.frames++
+
 	p.bytes += uint64(len(msg))
 	for p.r.BitsLeft() >= 8 {
 		start := p.r.BytePos()
 		id := int(p.r.ReadUint8())
 		p.counts[id]++
+
 		var err error
 		if id <= LastEngineMessage {
 			err = handlers[id](p)
 		} else {
 			err = p.userMessage(id)
 		}
+
 		if err == nil {
 			err = p.r.Err()
 		}
+
 		if err != nil {
 			return &MessageError{ID: id, Name: p.messageName(id), Offset: start, Err: err}
 		}
 	}
+
 	return nil
 }
 
@@ -114,9 +121,11 @@ func (p *Parser) messageName(id int) string {
 	if id <= LastEngineMessage {
 		return names[id]
 	}
+
 	if u := &p.users[id&0xff]; u.used {
 		return u.name
 	}
+
 	return "unregistered user message"
 }
 
@@ -125,14 +134,17 @@ func (p *Parser) userMessage(id int) error {
 	if !u.used {
 		return ErrUnknownMessage
 	}
+
 	size := u.size
 	if size < 0 {
 		size = int(p.r.ReadUint8())
 	}
+
 	data := p.r.ReadBytes(size)
 	if u.want && p.hooks.UserMessage != nil && p.r.Err() == nil {
 		p.hooks.UserMessage(u.name, data)
 	}
+
 	return nil
 }
 
@@ -142,22 +154,28 @@ func (p *Parser) skipString() {
 	if p.r.Err() != nil {
 		return
 	}
+
 	pos := p.r.BytePos()
 	if pos > len(p.msg) {
 		p.r.Skip(1)
+
 		return
 	}
+
 	i := bytes.IndexByte(p.msg[pos:], 0)
 	if i < 0 {
 		p.r.Skip(len(p.msg) - pos)
+
 		return
 	}
+
 	p.r.Skip(i + 1)
 }
 
 func fixed(n int) handler {
 	return func(p *Parser) error {
 		p.r.Skip(n)
+
 		return nil
 	}
 }
@@ -166,6 +184,7 @@ func fixedThenString(n int) handler {
 	return func(p *Parser) error {
 		p.r.Skip(n)
 		p.skipString()
+
 		return nil
 	}
 }
@@ -174,6 +193,7 @@ func stringThenFixed(n int) handler {
 	return func(p *Parser) error {
 		p.skipString()
 		p.r.Skip(n)
+
 		return nil
 	}
 }

@@ -20,6 +20,7 @@ func clip(id string, start, end time.Duration) Clip {
 
 func (s *ClipListSuite) TestValidate() {
 	fade := Transition{Name: TransitionFade, Duration: 500 * time.Millisecond}
+
 	tests := []struct {
 		name    string
 		mutate  func(c *Clip)
@@ -53,8 +54,10 @@ func (s *ClipListSuite) TestValidate() {
 
 			if tt.wantErr == nil {
 				s.Require().NoError(err)
+
 				return
 			}
+
 			s.Require().ErrorIs(err, tt.wantErr)
 		})
 	}
@@ -79,10 +82,12 @@ func (s *ClipListSuite) TestTotal() {
 	s.Run("should subtract the overlap of every transition but the last", func() {
 		s.Equal(14*time.Second, ClipList{Clips: []Clip{first, second}}.Total())
 	})
+
 	s.Run("should not subtract anything for a hard cut", func() {
 		first.Transition = Transition{Name: TransitionNone}
 		s.Equal(15*time.Second, ClipList{Clips: []Clip{first, second}}.Total())
 	})
+
 	s.Run("should be zero for an empty list", func() {
 		s.Zero(ClipList{}.Total())
 	})
@@ -92,9 +97,11 @@ func (s *ClipListSuite) TestListKeyValidate() {
 	s.Run("should accept a path and a match", func() {
 		s.Require().NoError(ListKey{DemoPath: "/d.dem", Match: 3}.Validate())
 	})
+
 	s.Run("should reject an empty path", func() {
 		s.Require().ErrorIs(ListKey{}.Validate(), ErrEmptyDemoPath)
 	})
+
 	s.Run("should reject a negative match", func() {
 		s.Require().ErrorIs(ListKey{DemoPath: "/d.dem", Match: -1}.Validate(), ErrInvalidMatch)
 	})

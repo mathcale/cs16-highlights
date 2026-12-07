@@ -86,6 +86,7 @@ func (s *CLISuite) TestScanJSON() {
 	code := s.run("scan", "-dir", dir, "-json")
 
 	s.Equal(exitOK, code)
+
 	var got []demoJSON
 	s.Require().NoError(json.Unmarshal(s.stdout.Bytes(), &got))
 	s.Require().Len(got, 1)

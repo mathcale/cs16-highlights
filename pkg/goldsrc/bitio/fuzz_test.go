@@ -12,9 +12,11 @@ func FuzzReader(f *testing.F) {
 		for _, op := range ops {
 			before := r.BitPos()
 			apply(r, op)
+
 			if r.BitPos() < before {
 				t.Fatalf("cursor moved backwards: %d -> %d", before, r.BitPos())
 			}
+
 			if r.BitPos() > uint(len(buf))*8 {
 				t.Fatalf("cursor past end: %d > %d", r.BitPos(), len(buf)*8)
 			}

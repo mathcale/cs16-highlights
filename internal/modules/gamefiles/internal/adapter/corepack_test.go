@@ -39,6 +39,7 @@ func (s *CorePackSuite) cached() []string {
 	s.T().Helper()
 	names, err := filepath.Glob(filepath.Join(s.cache, "*"))
 	s.Require().NoError(err)
+
 	return names
 }
 

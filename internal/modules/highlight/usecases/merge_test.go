@@ -16,22 +16,26 @@ func TestMergeSuite(t *testing.T) { suite.Run(t, new(MergeSuite)) }
 
 func cand(kind domain.Kind, score float64, times ...float64) Candidate {
 	c := Candidate{Kind: kind, Score: score, Title: string(kind), Tags: []string{string(kind)}}
+
 	const round = 1
 	for i, t := range times {
 		c.Kills = append(c.Kills, md.Kill{
 			Time: fx.RoundStart(round) + sec(t), Round: round, Killer: 1, Victim: md.Slot(6 + i),
 		})
 	}
+
 	return c
 }
 
 func (s *MergeSuite) rc() *RoundContext {
 	m := fx.NewMatch().Round(1, ct, elm).Build()
+
 	return firstContext(m)
 }
 
 func (s *MergeSuite) TestPad() {
 	rc := s.rc()
+
 	cases := []struct {
 		name       string
 		times      []float64
@@ -90,6 +94,7 @@ func (s *MergeSuite) TestPadKeepsRoundLongKindsUncapped() {
 			s.Equal(sec(62), got.end)
 		})
 	}
+
 	s.Run("should trim an ace when the match is not round-based", func() {
 		m := fx.NewMatch().NonRoundBased().Round(1, ct, elm).Build()
 
@@ -134,6 +139,7 @@ func (s *MergeSuite) TestMergeClips() {
 
 		s.Len(got, 2)
 	})
+
 	s.Run("should merge clips closer than the gap", func() {
 		got := mergeClips([]clip{
 			mk(cand(domain.KindDoubleKill, 20, 10, 12)),
@@ -146,6 +152,7 @@ func (s *MergeSuite) TestMergeClips() {
 		s.Len(got[0].Kills, 4)
 		s.InDelta(20, got[0].Score, 0)
 	})
+
 	s.Run("should merge overlapping clips of different kinds with a bonus", func() {
 		got := mergeClips([]clip{
 			mk(cand(domain.KindKnifeKill, 35, 11)),
@@ -156,12 +163,16 @@ func (s *MergeSuite) TestMergeClips() {
 		s.Require().Len(got, 1)
 		c := got[0]
 		s.Equal(domain.KindKnifeKill, c.Kind)
-		s.Equal([]domain.Kind{domain.KindKnifeKill, domain.KindDoubleKill, domain.KindOpeningKill}, c.kinds)
+		s.Equal(
+			[]domain.Kind{domain.KindKnifeKill, domain.KindDoubleKill, domain.KindOpeningKill},
+			c.kinds,
+		)
 		s.InDelta(45, c.Score, 0)
 		s.Len(c.Kills, 3)
 		s.Equal([]string{"double_kill", "knife_kill", "opening_kill"}, c.Tags)
 		s.Equal("knife_kill", c.Title)
 	})
+
 	s.Run("should chain merges through a long clip", func() {
 		got := mergeClips([]clip{
 			mk(cand(domain.KindClutch, 60, 10, 20, 30)),
@@ -171,6 +182,7 @@ func (s *MergeSuite) TestMergeClips() {
 
 		s.Len(got, 1)
 	})
+
 	s.Run("should handle no clips", func() {
 		s.Empty(mergeClips(nil, sec(2), 5, 0))
 	})

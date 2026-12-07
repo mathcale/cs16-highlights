@@ -31,6 +31,7 @@ type cursor struct{ b []byte }
 func (c *cursor) u32() uint32 {
 	v := binary.LittleEndian.Uint32(c.b)
 	c.b = c.b[4:]
+
 	return v
 }
 
@@ -41,12 +42,14 @@ func (c *cursor) f32() float32 { return math.Float32frombits(c.u32()) }
 func (c *cursor) u16() uint16 {
 	v := binary.LittleEndian.Uint16(c.b)
 	c.b = c.b[2:]
+
 	return v
 }
 
 func (c *cursor) u8() uint8 {
 	v := c.b[0]
 	c.b = c.b[1:]
+
 	return v
 }
 
@@ -107,10 +110,12 @@ func (c *cursor) decodeRefParams(p *RefParams) {
 	p.Hardware = c.i32()
 	p.Smoothing = c.i32()
 	p.PtrCmd = c.i32()
+
 	p.PtrMoveVars = c.i32()
 	for i := range p.Viewport {
 		p.Viewport[i] = c.i32()
 	}
+
 	p.NextView = c.i32()
 	p.OnlyClientDraw = c.i32()
 }
@@ -192,5 +197,6 @@ func internString(prev string, b []byte) string {
 	if prev == string(b) {
 		return prev
 	}
+
 	return string(b)
 }

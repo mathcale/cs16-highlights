@@ -22,32 +22,40 @@ func snapshot(f *Frame) Frame {
 		n.Msg = bytes.Clone(n.Msg)
 		c.Net = &n
 	}
+
 	if f.ClientData != nil {
 		d := *f.ClientData
 		c.ClientData = &d
 	}
+
 	if f.Event != nil {
 		e := *f.Event
 		c.Event = &e
 	}
+
 	if f.WeaponAnim != nil {
 		w := *f.WeaponAnim
 		c.WeaponAnim = &w
 	}
+
 	if f.Sound != nil {
 		s := *f.Sound
 		c.Sound = &s
 	}
+
 	c.Buffer = bytes.Clone(f.Buffer)
+
 	return c
 }
 
 func readFrames(r io.Reader, h Header) ([]Frame, *FrameReader) {
 	fr := NewFrameReader(r, h)
+
 	var out []Frame
 	for fr.Next() {
 		out = append(out, snapshot(fr.Frame()))
 	}
+
 	return out, fr
 }
 
@@ -69,10 +77,12 @@ func (s *FrameReaderSuite) TestSegmentsAndDirectory() {
 		s.Require().Len(frames, 6)
 
 		segments := make([]int, len(frames))
+
 		types := make([]FrameType, len(frames))
 		for i, f := range frames {
 			segments[i], types[i] = f.Segment, f.Type
 		}
+
 		s.Equal([]int{0, 0, 0, 1, 1, 1}, segments)
 		s.Equal([]FrameType{
 			FrameDemoStart, FrameNetStart, FrameNextSection, FrameNetMessage,
@@ -202,6 +212,7 @@ func (s *FrameReaderSuite) TestFrameTypes() {
 		s.Equal(buf, frames[8].Buffer)
 		s.Equal(FrameNextSection, frames[9].Type)
 		s.Equal(0, frames[9].Segment)
+
 		for i, f := range frames[:9] {
 			s.Equal(0, f.Segment, "frame %d", i)
 		}
@@ -215,6 +226,7 @@ func (s *FrameReaderSuite) TestTruncation() {
 	s.Run("should report a cut last frame as truncated without error", func() {
 		var b builder
 		b.netFrame(FrameNetMessage, 1, 1, NetFrame{Msg: []byte{1, 2, 3}})
+
 		full := b.Bytes()
 		for cut := 1; cut < len(full); cut++ {
 			raw := full[:len(full)-cut]
@@ -243,6 +255,7 @@ func (s *FrameReaderSuite) TestTruncation() {
 		var b builder
 		b.sound(1, 1, Sound{Sample: "a/b.wav"})
 		b.buffer(2, 2, make([]byte, 100))
+
 		full := b.Bytes()
 		for _, cut := range []int{1, 5, 17, 30, 60, len(full) - 40 - 1} {
 			_, fr := readFrames(bytes.NewReader(full[:len(full)-cut]), Header{})
@@ -318,6 +331,7 @@ func (s *FrameReaderSuite) TestMalformed() {
 
 func (s *FrameReaderSuite) TestNextDoesNotAllocate() {
 	var b builder
+
 	for i := range 1500 {
 		idx := int32(i)
 		b.netFrame(FrameNetMessage, float32(i), idx, NetFrame{Msg: bytes.Repeat([]byte{7}, 300)})
@@ -329,6 +343,7 @@ func (s *FrameReaderSuite) TestNextDoesNotAllocate() {
 		b.buffer(float32(i), idx, []byte{1, 2, 3})
 		b.simple(FrameNextSection, float32(i), idx)
 	}
+
 	fr := NewFrameReader(bytes.NewReader(b.Bytes()), Header{})
 	allocs := testing.AllocsPerRun(1, func() {
 		for range 1000 {

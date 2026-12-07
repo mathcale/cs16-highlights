@@ -32,6 +32,7 @@ func (t FrameType) String() string {
 	if t > maxFrameType {
 		return "FrameType(" + strconv.Itoa(int(t)) + ")"
 	}
+
 	return frameTypeNames[t]
 }
 

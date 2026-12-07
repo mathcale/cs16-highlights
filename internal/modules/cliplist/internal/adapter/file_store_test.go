@@ -31,9 +31,15 @@ func key(path string) domain.ListKey { return domain.ListKey{DemoPath: path} }
 func sampleList() domain.ClipList {
 	return domain.ClipList{Clips: []domain.Clip{
 		{
-			ID: "h1", Start: 12345 * time.Millisecond, End: 20 * time.Second,
-			Label: "Ace", Source: "r3-ace",
-			Transition: domain.Transition{Name: domain.TransitionFade, Duration: 500 * time.Millisecond},
+			ID:     "h1",
+			Start:  12345 * time.Millisecond,
+			End:    20 * time.Second,
+			Label:  "Ace",
+			Source: "r3-ace",
+			Transition: domain.Transition{
+				Name:     domain.TransitionFade,
+				Duration: 500 * time.Millisecond,
+			},
 		},
 		{
 			ID: "m1", Start: 30 * time.Second, End: 40 * time.Second,
@@ -102,6 +108,7 @@ func (s *FileStoreSuite) TestCorruptFileIsAnError() {
 
 func (s *FileStoreSuite) TestMatchesDoNotShareLists() {
 	second := domain.ListKey{DemoPath: "/demos/a.dem", Match: 1}
+
 	s.Require().NoError(s.store.Save(key("/demos/a.dem"), sampleList()))
 
 	_, err := s.store.Load(second)

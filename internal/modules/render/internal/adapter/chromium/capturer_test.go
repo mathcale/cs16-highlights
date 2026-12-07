@@ -34,6 +34,7 @@ func (s *CapturerSuite) TestBootExpr() {
 			s.Require().NoError(err)
 			s.Require().True(strings.HasPrefix(expr, "capture.boot("))
 			s.Require().True(strings.HasSuffix(expr, ")"))
+
 			var got string
 			s.Require().NoError(json.Unmarshal(
 				[]byte(strings.TrimSuffix(strings.TrimPrefix(expr, "capture.boot("), ")")), &got))
@@ -53,12 +54,14 @@ func (s *CapturerSuite) TestOpenFirst() {
 		})
 		s.Require().NoError(err)
 		s.T().Cleanup(srv.Close)
+
 		return srv
 	}
 
 	s.Run("should retry the next mode on the same live server after a WebGL failure", func() {
 		srv := newSrv()
 		c := NewCapturer(Config{})
+
 		var modes []domain.GPUMode
 
 		sess, err := c.openFirst(func(mode domain.GPUMode) (*session, error) {
@@ -66,9 +69,12 @@ func (s *CapturerSuite) TestOpenFirst() {
 			if len(modes) == 1 {
 				return nil, fmt.Errorf("%w: boom", errNoWebGL)
 			}
+
 			res, err := http.Get(srv.URL() + "/")
 			s.Require().NoError(err)
+
 			_ = res.Body.Close()
+
 			return &session{srv: srv}, nil
 		})
 
@@ -84,6 +90,7 @@ func (s *CapturerSuite) TestOpenFirst() {
 
 		_, err := c.openFirst(func(domain.GPUMode) (*session, error) {
 			calls++
+
 			return nil, boom
 		})
 
@@ -97,6 +104,7 @@ func (s *CapturerSuite) TestOpenFirst() {
 
 		_, err := c.openFirst(func(domain.GPUMode) (*session, error) {
 			calls++
+
 			return nil, errNoWebGL
 		})
 

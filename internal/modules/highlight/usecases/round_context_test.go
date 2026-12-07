@@ -63,6 +63,7 @@ func secondsOf(kills []md.Kill, round int) []int {
 	for _, d := range killTimes(kills, round) {
 		out = append(out, int(d.Seconds()))
 	}
+
 	return out
 }
 
@@ -80,6 +81,7 @@ func (s *RoundContextSuite) TestRoundWithoutEnd() {
 
 		s.Equal(fx.RoundStart(2), contexts(m)[0].End)
 	})
+
 	s.Run("should end at the demo end for the last round", func() {
 		m := fx.NewMatch().Round(1, ct, elm).Build()
 		m.Rounds[0].End = 0
@@ -121,8 +123,10 @@ func (s *RoundContextSuite) TestLastAlive() {
 
 			if c.enemies == 0 {
 				s.Nil(rc.LastAlive)
+
 				return
 			}
+
 			s.Require().NotNil(rc.LastAlive)
 			s.Equal(c.enemies, rc.LastAlive.Enemies)
 		})
@@ -131,6 +135,7 @@ func (s *RoundContextSuite) TestLastAlive() {
 
 func (s *RoundContextSuite) TestUnknownTeams() {
 	m := fx.NewMatch().Round(1, ct, elm, fx.K(10, 1, 6, "ak47")).Build()
+
 	m.Players = nil
 	for i := range m.Kills {
 		m.Kills[i].KillerTeam, m.Kills[i].VictimTeam = md.TeamUnassigned, md.TeamUnassigned
@@ -175,8 +180,6 @@ func (s *RoundContextSuite) TestClutchCountsUseTheRoster() {
 	s.Equal(3, rc.LastAlive.Enemies)
 }
 
-// A player who joins a team mid-round is on the round roster but stays dead until the next
-// round, so a clutch against the roster would count an enemy that never existed.
 func (s *RoundContextSuite) TestClutchIgnoresEnemiesThatNeverDied() {
 	roster := []md.RosterEntry{
 		{Slot: 1, Team: ct}, {Slot: 2, Team: ct}, {Slot: 3, Team: ct},
@@ -186,6 +189,7 @@ func (s *RoundContextSuite) TestClutchIgnoresEnemiesThatNeverDied() {
 		fx.K(10, 6, 2, "ak47"), fx.K(11, 7, 3, "ak47"),
 		fx.K(20, 1, 6, "ak47"), fx.K(25, 1, 7, "ak47"),
 	}
+
 	cases := []struct {
 		name    string
 		reason  md.RoundEnd

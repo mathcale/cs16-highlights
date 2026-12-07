@@ -11,6 +11,7 @@ type Store struct{ mock.Mock }
 func (m *Store) Load(key domain.ListKey) (domain.ClipList, error) {
 	args := m.Called(key)
 	list, _ := args.Get(0).(domain.ClipList)
+
 	return list, args.Error(1)
 }
 

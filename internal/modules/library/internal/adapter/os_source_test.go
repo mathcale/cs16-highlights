@@ -36,12 +36,14 @@ func (s *OSSourceSuite) TestListKeepsOnlyDemoFiles() {
 	files, err := s.source.List(s.dir)
 
 	s.Require().NoError(err)
+
 	names := map[string]int64{}
 	for _, f := range files {
 		names[f.Name] = f.Size
 		s.Equal(filepath.Join(s.dir, f.Name), f.Path)
 		s.False(f.ModTime.IsZero())
 	}
+
 	s.Equal(map[string]int64{"a.dem": 5, "B.DEM": 2}, names)
 }
 
@@ -60,7 +62,9 @@ func (s *OSSourceSuite) TestOpenAndStat() {
 
 	f, size, err := s.source.Open(path)
 	s.Require().NoError(err)
+
 	defer func() { _ = f.Close() }()
+
 	data, err := io.ReadAll(f)
 	s.Require().NoError(err)
 	s.Equal(int64(5), size)

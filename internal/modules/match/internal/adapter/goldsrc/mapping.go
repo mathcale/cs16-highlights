@@ -18,10 +18,6 @@ func team(t usermsg.Team) domain.Team {
 	}
 }
 
-// roundEndReason collapses the protocol reasons into the domain ones. The win-by-elimination
-// texts and the audio sentences (which cannot tell why) map to RoundEndElimination, and the
-// bomb not exploding or the hostages not being rescued in time map to time expiry. Reasons of
-// the modes nobody plays (VIP, escape) stay unknown.
 func roundEndReason(r usermsg.RoundEndReason) domain.RoundEnd {
 	switch r {
 	case usermsg.ReasonTerroristsWin, usermsg.ReasonCTsWin:
@@ -41,7 +37,6 @@ func roundEndReason(r usermsg.RoundEndReason) domain.RoundEnd {
 	}
 }
 
-// lower returns s lowercased, without allocating when it already is.
 func lower(s string) string {
 	for i := 0; i < len(s); i++ {
 		if c := s[i]; c >= 'A' && c <= 'Z' {
@@ -51,8 +46,10 @@ func lower(s string) string {
 					b[j] += 'a' - 'A'
 				}
 			}
+
 			return string(b)
 		}
 	}
+
 	return s
 }

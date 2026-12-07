@@ -15,8 +15,10 @@ func (s *SettingsSuite) TestValidate() {
 	mutate := func(f func(*Settings)) Settings {
 		d := DefaultSettings()
 		f(&d)
+
 		return d
 	}
+
 	cases := []struct {
 		name string
 		s    Settings
@@ -42,8 +44,10 @@ func (s *SettingsSuite) TestValidate() {
 
 			if c.ok {
 				s.NoError(err)
+
 				return
 			}
+
 			s.ErrorIs(err, ErrInvalidSettings)
 		})
 	}

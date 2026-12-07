@@ -33,8 +33,6 @@ var gpuFlags = map[domain.GPUMode][]chromedp.ExecAllocatorOption{
 	},
 }
 
-// attempts lists the GPU modes to try in order: auto goes to the GPU first and to SwiftShader
-// when that gives no WebGL.
 func attempts(mode domain.GPUMode) []domain.GPUMode {
 	switch mode {
 	case domain.GPUGLES, domain.GPUVulkan, domain.GPUSwiftShader:
@@ -49,6 +47,7 @@ func attempts(mode domain.GPUMode) []domain.GPUMode {
 func allocatorOptions(path string, mode domain.GPUMode, out domain.Output, noSandbox bool,
 ) []chromedp.ExecAllocatorOption {
 	opts := append([]chromedp.ExecAllocatorOption{}, chromedp.DefaultExecAllocatorOptions[:]...)
+
 	opts = append(opts,
 		chromedp.ExecPath(path),
 		chromedp.WindowSize(out.Width, out.Height),
@@ -57,11 +56,10 @@ func allocatorOptions(path string, mode domain.GPUMode, out domain.Output, noSan
 	if noSandbox {
 		opts = append(opts, chromedp.NoSandbox)
 	}
+
 	return append(opts, gpuFlags[mode]...)
 }
 
-// NoSandboxEnv turns the Chromium sandbox off for a non-root user, for containers that lack the
-// user namespaces it needs.
 const NoSandboxEnv = "CS16HL_NO_SANDBOX"
 
 func skipSandbox() bool { return os.Geteuid() == 0 || os.Getenv(NoSandboxEnv) != "" }

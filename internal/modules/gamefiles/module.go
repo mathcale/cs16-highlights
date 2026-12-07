@@ -14,16 +14,12 @@ import (
 
 const cacheName = "cs16-highlights"
 
-// Config names the Half-Life install root (the folder that holds cstrike and valve) and the
-// directory where the built core pack is kept between runs. An empty CacheDir means the user
-// cache directory.
 type Config struct {
 	GameRoot string
 	CacheDir string
 }
 
 type Module struct {
-	// Handler answers /files/cs/..., /files/game/... and /files/demo?path=...
 	Handler http.Handler
 }
 
@@ -38,6 +34,7 @@ func New(cfg Config) *Module {
 			CacheDir: cacheDir(cfg.CacheDir),
 		})
 	}
+
 	return &Module{Handler: gateway.New(deps)}
 }
 
@@ -45,8 +42,10 @@ func cacheDir(dir string) string {
 	if dir != "" {
 		return dir
 	}
+
 	if base, err := os.UserCacheDir(); err == nil {
 		return filepath.Join(base, cacheName)
 	}
+
 	return filepath.Join(os.TempDir(), cacheName)
 }

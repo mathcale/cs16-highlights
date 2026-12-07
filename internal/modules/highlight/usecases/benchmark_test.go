@@ -14,6 +14,7 @@ func BenchmarkDetectHighlights30Rounds(b *testing.B) {
 	ctx := context.Background()
 
 	b.ReportAllocs()
+
 	for b.Loop() {
 		if _, err := uc.Execute(ctx, in); err != nil {
 			b.Fatal(err)

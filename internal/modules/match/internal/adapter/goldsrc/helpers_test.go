@@ -31,11 +31,10 @@ func zstr(s string) []byte { return append([]byte(s), 0) }
 func fixedName(s string) []byte {
 	b := make([]byte, 16)
 	copy(b, s)
+
 	return b
 }
 
-// demoBuilder writes demos with the on-disk layout the frame reader parses: a header without
-// a directory, then frames.
 type demoBuilder struct {
 	bytes.Buffer
 	index int32
@@ -47,6 +46,7 @@ func newDemo(protocol int32) *demoBuilder {
 	b.Write(u32(uint32(protocol))) //nolint:gosec // test protocol numbers are small
 	b.Write(u32(48))
 	b.Write(make([]byte, 260+260+4+4))
+
 	return b
 }
 
@@ -59,20 +59,24 @@ func (b *demoBuilder) head(t demo.FrameType, at float32) {
 
 func (b *demoBuilder) net(t demo.FrameType, at float32, msgs ...[]byte) *demoBuilder {
 	msg := cat(msgs...)
+
 	b.head(t, at)
 	b.Write(make([]byte, netFrameFixed-9-4))
 	b.Write(u32(uint32(len(msg)))) //nolint:gosec // test messages are small
 	b.Write(msg)
+
 	return b
 }
 
 func (b *demoBuilder) demoStart(at float32) *demoBuilder {
 	b.head(demo.FrameDemoStart, at)
+
 	return b
 }
 
 func (b *demoBuilder) nextSection(at float32) *demoBuilder {
 	b.head(demo.FrameNextSection, at)
+
 	return b
 }
 
@@ -85,7 +89,6 @@ func serverInfoMsg(player byte, mapFile string) []byte {
 	)
 }
 
-// userMsgIDs are the ids the fixtures register the user messages under.
 var userMsgIDs = map[string]byte{
 	usermsg.NameDeathMsg: 100, usermsg.NameTeamInfo: 101, usermsg.NameScoreInfo: 102,
 	usermsg.NameTextMsg: 103, usermsg.NameSendAudio: 104, usermsg.NameRoundTime: 105,
@@ -94,13 +97,16 @@ var userMsgIDs = map[string]byte{
 
 func registerMsgs() []byte {
 	var out []byte
+
 	for name, id := range userMsgIDs {
 		size := byte(varSize)
 		if name == usermsg.NameResetHUD {
 			size = 0
 		}
+
 		out = append(out, cat(u8(svc.MsgNewUserMsg, id, size), fixedName(name))...)
 	}
+
 	return out
 }
 
@@ -108,7 +114,10 @@ func userMsg(name string, payload []byte) []byte {
 	if name == usermsg.NameResetHUD {
 		return u8(userMsgIDs[name])
 	}
-	return cat(u8(userMsgIDs[name], byte(len(payload))), payload) //nolint:gosec // test payloads are small
+
+	size := byte(len(payload)) //nolint:gosec // test payloads are small
+
+	return cat(u8(userMsgIDs[name], size), payload)
 }
 
 func userInfoMsg(slot0 byte, id uint32, info string) []byte {
@@ -120,6 +129,7 @@ func deathMsg(killer, victim byte, hs bool, weapon string) []byte {
 	if hs {
 		h = 1
 	}
+
 	return userMsg(usermsg.NameDeathMsg, cat(u8(killer, victim, h), zstr(weapon)))
 }
 
@@ -143,12 +153,15 @@ func roundTimeMsg(sec uint16) []byte { return userMsg(usermsg.NameRoundTime, u16
 
 func resetHUDMsg() []byte { return userMsg(usermsg.NameResetHUD, nil) }
 
-// collect streams the demo bytes and returns every event.
 func collect(
-	t *testing.T, data []byte, yield func(port.Event) error,
+	t *testing.T,
+	data []byte,
+	yield func(port.Event) error,
 ) ([]port.Event, error) {
 	t.Helper()
+
 	var events []port.Event
+
 	src := New(func(string) (File, int64, error) {
 		return nopFile{bytes.NewReader(data)}, int64(len(data)), nil
 	})
@@ -157,8 +170,10 @@ func collect(
 		if yield != nil {
 			return yield(ev)
 		}
+
 		return nil
 	})
+
 	return events, err
 }
 

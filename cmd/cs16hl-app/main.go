@@ -47,6 +47,7 @@ func run() error {
 	clipMod := cliplist.New(cliplist.Config{Dir: clipsDir})
 
 	files := gamefiles.New(gamefiles.Config{GameRoot: defaultGameDir()})
+
 	renderService, err := newRenderService(files)
 	if err != nil {
 		return err
@@ -54,12 +55,15 @@ func run() error {
 
 	mux := http.NewServeMux()
 	mux.Handle("/files/", files.Handler)
+
 	if os.Getenv(debugLogEnv) != "" {
 		mux.Handle(debugLogRoute, debugLogHandler{out: os.Stderr})
 	}
+
 	if script := os.Getenv(debugEvalEnv); script != "" {
 		mux.Handle(debugEvalRoute, debugEvalHandler{path: script})
 	}
+
 	mux.Handle("/", application.AssetFileServerFS(frontend.Dist))
 
 	app := application.New(application.Options{

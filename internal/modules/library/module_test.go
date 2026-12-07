@@ -31,6 +31,7 @@ func (s *ModuleSuite) write(name string, raw []byte, age time.Duration) {
 	s.T().Helper()
 	path := filepath.Join(s.dir, name)
 	s.Require().NoError(os.WriteFile(path, raw, 0o600))
+
 	mt := time.Now().Add(-age)
 	s.Require().NoError(os.Chtimes(path, mt, mt))
 }

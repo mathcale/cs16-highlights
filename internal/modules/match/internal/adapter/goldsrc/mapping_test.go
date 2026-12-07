@@ -36,8 +36,6 @@ func (s *MappingSuite) TestTeam() {
 	}
 }
 
-// FuzzSource feeds arbitrary bytes after a valid header: whatever the frames hold, streaming
-// must not panic and must end.
 func FuzzSource(f *testing.F) {
 	valid := newDemo(demo.SupportedDemoProtocol).
 		net(demo.FrameNetStart, 1, serverInfoMsg(5, "maps/de_dust2.bsp"), registerMsgs()).

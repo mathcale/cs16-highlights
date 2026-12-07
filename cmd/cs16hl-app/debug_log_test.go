@@ -20,6 +20,7 @@ func TestDebugLogSuite(t *testing.T) { suite.Run(t, new(DebugLogSuite)) }
 
 func (s *DebugLogSuite) TestWritesThePostedLine() {
 	var out bytes.Buffer
+
 	rec := httptest.NewRecorder()
 
 	debugLogHandler{out: &out}.ServeHTTP(rec,
@@ -31,6 +32,7 @@ func (s *DebugLogSuite) TestWritesThePostedLine() {
 
 func (s *DebugLogSuite) TestCapsTheLineLength() {
 	var out bytes.Buffer
+
 	rec := httptest.NewRecorder()
 	target := debugLogRoute + "?m=" + strings.Repeat("x", maxDebugLine*2)
 
@@ -41,6 +43,7 @@ func (s *DebugLogSuite) TestCapsTheLineLength() {
 
 func (s *DebugLogSuite) TestRefusesOtherMethods() {
 	var out bytes.Buffer
+
 	rec := httptest.NewRecorder()
 
 	debugLogHandler{out: &out}.ServeHTTP(rec,
@@ -57,6 +60,7 @@ func (s *DebugLogSuite) TestEvalServesTheScriptOnce() {
 
 	first := httptest.NewRecorder()
 	h.ServeHTTP(first, httptest.NewRequest(http.MethodGet, debugEvalRoute, nil))
+
 	second := httptest.NewRecorder()
 	h.ServeHTTP(second, httptest.NewRequest(http.MethodGet, debugEvalRoute, nil))
 

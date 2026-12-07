@@ -36,18 +36,22 @@ type eventLog struct {
 func (l *eventLog) emit(name string, data any) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
+
 	l.events = append(l.events, recordedEvent{name, data})
 }
 
 func (l *eventLog) named(name string) []any {
 	l.mu.Lock()
 	defer l.mu.Unlock()
+
 	var out []any
+
 	for _, e := range l.events {
 		if e.name == name {
 			out = append(out, e.data)
 		}
 	}
+
 	return out
 }
 
@@ -76,12 +80,17 @@ func (s *RenderServiceSuite) SetupTest() {
 		Renderer:     s.renderer,
 		FindChromium: func() (string, error) { return "/usr/bin/chromium", s.chromium },
 		Emit:         s.log.emit,
-		Output: OutputPaths{Dir: filepath.Join(s.dir, "videos"), Pick: func(in PickInput) (string, error) {
-			s.picked = in
-			return filepath.Join(in.Dir, "picked.mp4"), nil
-		}},
+		Output: OutputPaths{
+			Dir: filepath.Join(s.dir, "videos"),
+			Pick: func(in PickInput) (string, error) {
+				s.picked = in
+
+				return filepath.Join(in.Dir, "picked.mp4"), nil
+			},
+		},
 		OpenDir: func(dir string) error {
 			s.opened = append(s.opened, dir)
+
 			return nil
 		},
 		Now: func() time.Time { return s.now },
@@ -103,7 +112,9 @@ func (s *RenderServiceSuite) request() RenderRequest {
 func (s *RenderServiceSuite) TestRequestMapping() {
 	s.Run("should map the request to a job", func() {
 		s.SetupTest()
+
 		var got domain.Job
+
 		s.renderer.On("Execute", mock.Anything, mock.Anything).
 			Run(func(args mock.Arguments) { got = args.Get(1).(usecases.RenderInput).Job }).
 			Return(nil).Once()
@@ -113,8 +124,10 @@ func (s *RenderServiceSuite) TestRequestMapping() {
 		s.svc.wg.Wait()
 
 		s.Equal("/demos/a.dem", got.Demo)
-		s.Equal(domain.Output{Path: filepath.Join(s.dir, "out.mp4"), Width: 1280, Height: 720, FPS: 60},
-			got.Output)
+		s.Equal(
+			domain.Output{Path: filepath.Join(s.dir, "out.mp4"), Width: 1280, Height: 720, FPS: 60},
+			got.Output,
+		)
 		s.Equal([]domain.Clip{
 			{Start: 10 * time.Second, End: 13 * time.Second},
 			{Start: 20250 * time.Millisecond, End: 23 * time.Second},
@@ -125,9 +138,12 @@ func (s *RenderServiceSuite) TestRequestMapping() {
 			{Kind: domain.TransitionWipeLeft, Duration: time.Second},
 		}, got.Transitions)
 	})
+
 	s.Run("should use the 1080p preset", func() {
 		s.SetupTest()
+
 		var got domain.Job
+
 		s.renderer.On("Execute", mock.Anything, mock.Anything).
 			Run(func(args mock.Arguments) { got = args.Get(1).(usecases.RenderInput).Job }).
 			Return(nil).Once()
@@ -141,9 +157,12 @@ func (s *RenderServiceSuite) TestRequestMapping() {
 		s.Equal(1920, got.Output.Width)
 		s.Equal(1080, got.Output.Height)
 	})
+
 	s.Run("should default the output and add the extension", func() {
 		s.SetupTest()
+
 		var got domain.Job
+
 		s.renderer.On("Execute", mock.Anything, mock.Anything).
 			Run(func(args mock.Arguments) { got = args.Get(1).(usecases.RenderInput).Job }).
 			Return(nil).Twice()
@@ -161,11 +180,14 @@ func (s *RenderServiceSuite) TestRequestMapping() {
 		s.svc.wg.Wait()
 		s.Equal(filepath.Join(s.dir, "noext.mp4"), got.Output.Path)
 	})
+
 	s.Run("should map the music and the game volume", func() {
 		s.SetupTest()
 		track := filepath.Join(s.dir, "song.mp3")
 		s.Require().NoError(os.WriteFile(track, []byte("x"), 0o600))
+
 		var got domain.Job
+
 		s.renderer.On("Execute", mock.Anything, mock.Anything).
 			Run(func(args mock.Arguments) { got = args.Get(1).(usecases.RenderInput).Job }).
 			Return(nil).Once()
@@ -179,9 +201,12 @@ func (s *RenderServiceSuite) TestRequestMapping() {
 		s.Equal(&domain.Music{Path: track, Volume: 0.5}, got.Music)
 		s.InDelta(0.8, got.GameVolume, 0)
 	})
+
 	s.Run("should send no music when none is named", func() {
 		s.SetupTest()
+
 		var got domain.Job
+
 		s.renderer.On("Execute", mock.Anything, mock.Anything).
 			Run(func(args mock.Arguments) { got = args.Get(1).(usecases.RenderInput).Job }).
 			Return(nil).Once()
@@ -192,8 +217,10 @@ func (s *RenderServiceSuite) TestRequestMapping() {
 
 		s.Nil(got.Music)
 	})
+
 	s.Run("should refuse a bad request before queueing it", func() {
 		s.SetupTest()
+
 		tests := []struct {
 			name   string
 			mutate func(*RenderRequest)
@@ -225,8 +252,10 @@ func (s *RenderServiceSuite) TestRequestMapping() {
 			s.Require().Error(err, tt.name)
 			s.Empty(id)
 		}
+
 		s.renderer.AssertNotCalled(s.T(), "Execute", mock.Anything, mock.Anything)
 	})
+
 	s.Run("should tell the user to install chromium", func() {
 		s.SetupTest()
 		s.chromium = errors.New("not found")
@@ -251,6 +280,7 @@ func (s *RenderServiceSuite) TestEvents() {
 			s.log.named(eventRenderDone))
 		s.Empty(s.log.named(eventRenderError))
 	})
+
 	s.Run("should push the failure as an error event", func() {
 		s.SetupTest()
 		s.renderer.On("Execute", mock.Anything, mock.Anything).
@@ -268,11 +298,14 @@ func (s *RenderServiceSuite) TestEvents() {
 func (s *RenderServiceSuite) TestQueue() {
 	s.Run("should run one job at a time and keep the order", func() {
 		s.SetupTest()
+
 		release := make(chan struct{})
 		started := make(chan string, 2)
+
 		s.renderer.On("Execute", mock.Anything, mock.Anything).
 			Run(func(args mock.Arguments) {
 				started <- args.Get(1).(usecases.RenderInput).Job.Output.Path
+
 				<-release
 			}).Return(nil).Twice()
 		first := s.request()
@@ -293,8 +326,11 @@ func (s *RenderServiceSuite) TestQueue() {
 			queued[0])
 
 		release <- struct{}{}
+
 		s.Equal(second.Output, <-started)
+
 		release <- struct{}{}
+
 		s.svc.wg.Wait()
 
 		done := s.log.named(eventRenderDone)
@@ -303,15 +339,20 @@ func (s *RenderServiceSuite) TestQueue() {
 			RenderDone{JobID: id2, Path: second.Output},
 		}, done)
 	})
+
 	s.Run("should emit queued before the lock is released", func() {
 		s.SetupTest()
+
 		release := make(chan struct{})
 		started := make(chan struct{}, 2)
+
 		s.renderer.On("Execute", mock.Anything, mock.Anything).
 			Run(func(mock.Arguments) {
 				started <- struct{}{}
+
 				<-release
 			}).Return(nil).Twice()
+
 		lockedAtQueued := false
 		s.svc.deps.Emit = func(name string, data any) {
 			if p, ok := data.(RenderProgress); ok && p.Stage == stageQueued {
@@ -319,14 +360,17 @@ func (s *RenderServiceSuite) TestQueue() {
 				if !locked {
 					s.svc.mu.Unlock()
 				}
+
 				lockedAtQueued = locked
 			}
+
 			s.log.emit(name, data)
 		}
 
 		_, err := s.svc.Start(s.request())
 		s.Require().NoError(err)
 		<-started
+
 		_, err = s.svc.Start(s.request())
 		s.Require().NoError(err)
 		close(release)
@@ -334,9 +378,12 @@ func (s *RenderServiceSuite) TestQueue() {
 
 		s.True(lockedAtQueued)
 	})
+
 	s.Run("should cancel the running job", func() {
 		s.SetupTest()
+
 		started := make(chan struct{})
+
 		s.renderer.On("Execute", mock.Anything, mock.Anything).
 			Run(func(args mock.Arguments) {
 				close(started)
@@ -353,10 +400,13 @@ func (s *RenderServiceSuite) TestQueue() {
 		s.Empty(s.log.named(eventRenderError))
 		s.Empty(s.log.named(eventRenderDone))
 	})
+
 	s.Run("should drop a queued job without running it", func() {
 		s.SetupTest()
+
 		release := make(chan struct{})
 		started := make(chan struct{})
+
 		s.renderer.On("Execute", mock.Anything, mock.Anything).
 			Run(func(mock.Arguments) {
 				close(started)
@@ -366,6 +416,7 @@ func (s *RenderServiceSuite) TestQueue() {
 		_, err := s.svc.Start(s.request())
 		s.Require().NoError(err)
 		<-started
+
 		queued, err := s.svc.Start(s.request())
 		s.Require().NoError(err)
 		s.svc.Cancel(queued)
@@ -397,9 +448,11 @@ func (s *RenderServiceSuite) TestOpenFolder() {
 func (s *RenderServiceSuite) TestDoneIsBounded() {
 	s.Run("should forget the oldest videos beyond the cap", func() {
 		s.SetupTest()
+
 		for i := range maxDoneKept + 10 {
 			s.svc.markDone(fmt.Sprintf("/v/%d.mp4", i))
 		}
+
 		s.svc.markDone("/v/60.mp4")
 
 		s.Len(s.svc.done, maxDoneKept)
@@ -456,6 +509,7 @@ func (s *ProgressTrackerSuite) TestPercentAndEta() {
 		s.InDelta(32.1, s.events[1].EtaSeconds, 0.1)
 		s.InDelta(0, s.events[0].EtaSeconds-etaUnknown, 0.001)
 	})
+
 	s.Run("should report the join stage near the end", func() {
 		s.SetupTest()
 		s.track.update(domain.Progress{Stage: domain.StageJoin, Clip: 2, Clips: 2})
@@ -468,6 +522,7 @@ func (s *ProgressTrackerSuite) TestPercentAndEta() {
 func (s *ProgressTrackerSuite) TestThrottle() {
 	s.Run("should pass at most one frame event per interval", func() {
 		s.SetupTest()
+
 		for frame := range 50 {
 			s.capture(1, frame)
 			s.clock = s.clock.Add(time.Millisecond)
@@ -476,6 +531,7 @@ func (s *ProgressTrackerSuite) TestThrottle() {
 		s.Less(len(s.events), 5)
 		s.NotEmpty(s.events)
 	})
+
 	s.Run("should always pass a new clip and the last frame", func() {
 		s.SetupTest()
 		s.events = nil
@@ -505,10 +561,12 @@ func (s *OutputPathsSuite) TestDefault() {
 	s.Run("should name the file after the map and the date", func() {
 		s.Equal(filepath.Join(s.dir, "de_dust2-2026-12-04.mp4"), paths.Default("de_dust2", s.now))
 	})
+
 	s.Run("should keep the name safe", func() {
 		s.Equal(filepath.Join(s.dir, "x_y-2026-12-04.mp4"), paths.Default("../x/y", s.now))
 		s.Equal(filepath.Join(s.dir, "highlights-2026-12-04.mp4"), paths.Default("", s.now))
 	})
+
 	s.Run("should not reuse an existing file", func() {
 		s.Require().NoError(os.MkdirAll(s.dir, 0o750))
 		first := paths.Default("de_dust2", s.now)
@@ -521,8 +579,10 @@ func (s *OutputPathsSuite) TestDefault() {
 func (s *OutputPathsSuite) TestChoose() {
 	s.Run("should create the folder and offer the default name", func() {
 		var got PickInput
+
 		paths := OutputPaths{Dir: s.dir, Pick: func(in PickInput) (string, error) {
 			got = in
+
 			return "", nil
 		}}
 
@@ -548,18 +608,22 @@ func (s *SettingsSuite) SetupTest() {
 
 func (s *SettingsSuite) TestLoad() {
 	defaults := RenderSettings{MusicVolume: domain.DefaultMusicVolume}
+
 	s.Run("should return the defaults before anything was saved", func() {
 		s.Equal(defaults, s.store.load())
 	})
+
 	s.Run("should return the defaults without a location", func() {
 		s.Equal(defaults, settingsStore{}.load())
 	})
+
 	s.Run("should return the defaults for a damaged file", func() {
 		s.Require().NoError(os.MkdirAll(filepath.Dir(s.store.path), 0o750))
 		s.Require().NoError(os.WriteFile(s.store.path, []byte("{nope"), 0o600))
 
 		s.Equal(defaults, s.store.load())
 	})
+
 	s.Run("should return the defaults for a volume out of range", func() {
 		s.Require().NoError(s.store.save(RenderSettings{MusicPath: "/m/a.mp3", MusicVolume: 7}))
 
@@ -576,6 +640,7 @@ func (s *SettingsSuite) TestSave() {
 		s.Equal(want, s.store.load())
 		s.NoFileExists(s.store.path + ".part")
 	})
+
 	s.Run("should refuse to save without a location", func() {
 		s.Require().Error(settingsStore{}.save(RenderSettings{}))
 	})
@@ -583,11 +648,17 @@ func (s *SettingsSuite) TestSave() {
 
 func (s *RenderServiceSuite) TestMusicDialog() {
 	var dir string
+
 	s.Run("should open the dialog where the last track was", func() {
 		s.SetupTest()
 		s.svc.deps.Settings = settingsStore{path: filepath.Join(s.dir, "render.json")}
-		s.svc.deps.PickMusic = func(d string) (string, error) { dir = d; return "/m/b.mp3", nil }
-		s.Require().NoError(s.svc.SaveSettings(RenderSettings{MusicPath: "/m/a.mp3", MusicVolume: 0.5}))
+		s.svc.deps.PickMusic = func(d string) (string, error) {
+			dir = d
+
+			return "/m/b.mp3", nil
+		}
+		err := s.svc.SaveSettings(RenderSettings{MusicPath: "/m/a.mp3", MusicVolume: 0.5})
+		s.Require().NoError(err)
 
 		path, err := s.svc.ChooseMusic()
 
@@ -596,9 +667,14 @@ func (s *RenderServiceSuite) TestMusicDialog() {
 		s.Equal("/m", dir)
 		s.Equal(RenderSettings{MusicPath: "/m/a.mp3", MusicVolume: 0.5}, s.svc.LoadSettings())
 	})
+
 	s.Run("should open the dialog anywhere when nothing was saved", func() {
 		s.SetupTest()
-		s.svc.deps.PickMusic = func(d string) (string, error) { dir = d; return "", nil }
+		s.svc.deps.PickMusic = func(d string) (string, error) {
+			dir = d
+
+			return "", nil
+		}
 
 		_, err := s.svc.ChooseMusic()
 

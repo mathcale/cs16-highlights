@@ -29,7 +29,10 @@ func (s *ServerSuite) SetupTest() {
 		_, _ = io.WriteString(w, "files:"+r.URL.Path+":"+r.URL.Query().Get("path"))
 	})
 	srv, err := newServer(serverDeps{
-		Page:   fstest.MapFS{"index.html": {Data: []byte("<page>")}, "page.js": {Data: []byte("js")}},
+		Page: fstest.MapFS{
+			"index.html": {Data: []byte("<page>")},
+			"page.js":    {Data: []byte("js")},
+		},
 		Engine: fstest.MapFS{"engine/xash.js": {Data: []byte("engine")}},
 		Files:  files,
 		Demo:   s.demo,
@@ -41,6 +44,7 @@ func (s *ServerSuite) SetupTest() {
 
 func (s *ServerSuite) do(method, path string, body []byte) (int, string) {
 	s.T().Helper()
+
 	return s.doWith(method, path, body, s.srv.token)
 }
 
@@ -48,14 +52,19 @@ func (s *ServerSuite) doWith(method, path string, body []byte, token string) (in
 	s.T().Helper()
 	req, err := http.NewRequest(method, s.srv.URL()+path, bytes.NewReader(body))
 	s.Require().NoError(err)
+
 	if token != "" {
 		req.Header.Set(tokenHeader, token)
 	}
+
 	res, err := http.DefaultClient.Do(req)
 	s.Require().NoError(err)
+
 	defer func() { _ = res.Body.Close() }()
+
 	data, err := io.ReadAll(res.Body)
 	s.Require().NoError(err)
+
 	return res.StatusCode, string(data)
 }
 
@@ -76,6 +85,7 @@ func (s *ServerSuite) TestServesThePageEngineAndFiles() {
 			s.Equal(tt.want, body)
 		})
 	}
+
 	s.Run("should answer not found for anything else", func() {
 		code, _ := s.do(http.MethodGet, "/etc/passwd", nil)
 
@@ -92,12 +102,14 @@ func (s *ServerSuite) TestToken() {
 		s.Len(s.srv.token, 32)
 		s.NotEqual(s.srv.token, other.token)
 	})
+
 	s.Run("should refuse the page without the token", func() {
 		code, _ := s.doWith(http.MethodGet, "/", nil, "")
 		s.Equal(http.StatusForbidden, code)
 		code, _ = s.doWith(http.MethodGet, "/?t=wrong", nil, "")
 		s.Equal(http.StatusForbidden, code)
 	})
+
 	s.Run("should refuse uploads without the token or with a wrong one", func() {
 		s.srv.Expect(newFrameSink(io.Discard, nil), filepath.Join(s.T().TempDir(), "a.f32"))
 
@@ -108,6 +120,7 @@ func (s *ServerSuite) TestToken() {
 			s.Equal(http.StatusForbidden, code)
 		}
 	})
+
 	s.Run("should build a page URL that carries the token and the query", func() {
 		u, err := url.Parse(s.srv.PageURL(url.Values{"w": {"1280"}}))
 		s.Require().NoError(err)
@@ -137,8 +150,10 @@ func (s *ServerSuite) TestReceivesFramesAndAudio() {
 		code, _ = s.do(http.MethodPost, "/capture/audio", []byte("a"))
 		s.Equal(http.StatusBadRequest, code)
 	})
+
 	s.Run("should hand frames to the sink and write the audio file", func() {
 		var buf bytes.Buffer
+
 		audio := filepath.Join(s.T().TempDir(), "a.f32")
 		s.srv.Expect(newFrameSink(&buf, nil), audio)
 
@@ -152,6 +167,7 @@ func (s *ServerSuite) TestReceivesFramesAndAudio() {
 		s.Equal(http.StatusBadRequest, code)
 
 		s.Equal("AB", buf.String())
+
 		data, err := os.ReadFile(audio) //nolint:gosec // a temp file of this test
 		s.Require().NoError(err)
 		s.Equal("pcm", string(data))

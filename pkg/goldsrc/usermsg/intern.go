@@ -9,6 +9,7 @@ func newInternTable(values ...string) internTable {
 	for _, v := range values {
 		t[v] = v
 	}
+
 	return t
 }
 
@@ -16,6 +17,7 @@ func (t internTable) get(b []byte) string {
 	if s, ok := t[string(b)]; ok {
 		return s
 	}
+
 	return string(b)
 }
 

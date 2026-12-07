@@ -27,6 +27,7 @@ commands:
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	code := run(ctx, os.Args[1:], os.Stdout, os.Stderr)
+
 	stop()
 	os.Exit(code)
 }
@@ -34,8 +35,10 @@ func main() {
 func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	if len(args) == 0 {
 		_, _ = fmt.Fprint(stderr, usage)
+
 		return exitUsage
 	}
+
 	switch args[0] {
 	case "scan":
 		return runScan(ctx, args[1:], stdout, stderr)
@@ -45,24 +48,27 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		return runRender(ctx, args[1:], stdout, stderr)
 	case "-h", "-help", "--help", "help":
 		_, _ = fmt.Fprint(stdout, usage)
+
 		return exitOK
 	default:
 		_, _ = fmt.Fprintf(stderr, "cs16hl: unknown command %q\n\n%s", args[0], usage)
+
 		return exitUsage
 	}
 }
 
-// parseInterspersed lets flags follow positional arguments (cs16hl analyze demo -json), which
-// the flag package alone stops parsing at.
 func parseInterspersed(fs *flag.FlagSet, args []string) ([]string, error) {
 	var positional []string
+
 	for {
 		if err := fs.Parse(args); err != nil {
 			return nil, err
 		}
+
 		if fs.NArg() == 0 {
 			return positional, nil
 		}
+
 		positional = append(positional, fs.Arg(0))
 		args = fs.Args()[1:]
 	}

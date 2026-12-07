@@ -94,12 +94,14 @@ func NewDescription(name string, fields []Field) (*Description, error) {
 	if len(fields) > MaxFields {
 		return nil, fmt.Errorf("%w: %s has %d", ErrTooManyFields, name, len(fields))
 	}
+
 	d := &Description{Name: name, Fields: fields, plan: make([]plan, len(fields))}
 	for i := range fields {
 		f := &fields[i]
 		if f.Bits > maxFieldBits {
 			return nil, fmt.Errorf("%w: %s.%s has %d bits", ErrFieldBits, name, f.Name, f.Bits)
 		}
+
 		p := plan{
 			kind:   kindOf(f.Flags),
 			signed: f.Flags&TypeSigned != 0,
@@ -110,11 +112,14 @@ func NewDescription(name string, fields []Field) (*Description, error) {
 		if p.mult == 0 {
 			p.mult = 1
 		}
+
 		if p.post == 0 {
 			p.post = 1
 		}
+
 		d.plan[i] = p
 	}
+
 	return d, nil
 }
 
@@ -134,6 +139,7 @@ func kindOf(flags uint32) kind {
 	case flags&TypeString != 0:
 		return kindString
 	}
+
 	return kindNone
 }
 
@@ -147,15 +153,18 @@ func (d *Description) FieldIndex(name string) int {
 			return i
 		}
 	}
+
 	return -1
 }
 
 func readMask(r *bitio.Reader) uint64 {
 	n := r.ReadBits(3)
+
 	var m uint64
 	for i := uint32(0); i < n && i < maxMaskBytes; i++ {
 		m |= uint64(r.ReadBits(8)) << (8 * i)
 	}
+
 	return m
 }
 
@@ -165,13 +174,16 @@ func (d *Description) Skip(r *bitio.Reader) error {
 	if d == nil {
 		return ErrNilDesc
 	}
+
 	m := readMask(r)
 	for m != 0 {
 		i := bits.TrailingZeros64(m)
 		m &= m - 1
+
 		if i >= len(d.plan) {
 			break
 		}
+
 		p := &d.plan[i]
 		if p.kind == kindString {
 			skipBitString(r)
@@ -179,6 +191,7 @@ func (d *Description) Skip(r *bitio.Reader) error {
 			r.ReadBits(uint(p.bits))
 		}
 	}
+
 	return r.Err()
 }
 
@@ -194,12 +207,15 @@ func (d *Description) Decode(r *bitio.Reader, from, to *Values, timebase float64
 	if d == nil {
 		return ErrNilDesc
 	}
+
 	m := readMask(r)
 	for i := range d.plan {
 		if i < maxMaskBytes*8 && m>>uint(i)&1 == 1 {
 			d.readField(r, &d.plan[i], to, i, timebase)
+
 			continue
 		}
+
 		switch {
 		case from == nil:
 			to.Num[i], to.Str[i] = 0, ""
@@ -207,6 +223,7 @@ func (d *Description) Decode(r *bitio.Reader, from, to *Values, timebase float64
 			to.Num[i], to.Str[i] = from.Num[i], from.Str[i]
 		}
 	}
+
 	return r.Err()
 }
 
@@ -218,15 +235,18 @@ func (d *Description) readField(r *bitio.Reader, p *plan, to *Values, i int, tim
 		if p.post != 1 {
 			v *= float64(p.post)
 		}
+
 		to.Num[i] = v
 	case kindFloat:
 		v := float64(readNumber(r, n, p.signed))
 		if p.mult != 1 {
 			v /= float64(p.mult)
 		}
+
 		if p.post != 1 {
 			v *= float64(p.post)
 		}
+
 		to.Num[i] = v
 	case kindAngle:
 		to.Num[i] = float64(r.ReadBits(n)) * (360 / math.Exp2(float64(n)))
@@ -245,8 +265,10 @@ func readNumber(r *bitio.Reader, n uint, signed bool) int64 {
 	if n == 0 {
 		return 0
 	}
+
 	if !signed {
 		return int64(r.ReadBits(n))
 	}
+
 	return int64(r.ReadSBits(n))
 }

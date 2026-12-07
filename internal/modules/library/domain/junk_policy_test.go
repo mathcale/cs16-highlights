@@ -34,7 +34,12 @@ func (s *JunkPolicySuite) TestEvaluate() {
 		{"no playback frames", func(d *DemoFile) { d.PlaybackFrames = 0 }, true, ReasonNoPlayback},
 		{"too short", func(d *DemoFile) { d.Duration = 29 * time.Second }, true, ReasonTooShort},
 		{"exactly the minimum", func(d *DemoFile) { d.Duration = 30 * time.Second }, false, ""},
-		{"demo protocol", func(d *DemoFile) { d.DemoProtocol = 4 }, true, ReasonUnsupportedProtocol},
+		{
+			"demo protocol",
+			func(d *DemoFile) { d.DemoProtocol = 4 },
+			true,
+			ReasonUnsupportedProtocol,
+		},
 		{"net protocol", func(d *DemoFile) { d.NetProtocol = 47 }, true, ReasonUnsupportedProtocol},
 		{"game dir", func(d *DemoFile) { d.GameDir = "valve" }, true, ReasonWrongGameDir},
 		{"read error is not junk", func(d *DemoFile) {

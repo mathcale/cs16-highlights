@@ -172,6 +172,7 @@ func (s *DemoReaderSuite) TestHonoursCancellation() {
 
 func (s *DemoReaderSuite) TestReadsServerName() {
 	loading := func(msg []byte) []fx.Frame { return []fx.Frame{fx.NetStart(0), fx.NetMsg(0, msg)} }
+
 	tests := []struct {
 		name string
 		demo *fx.Demo

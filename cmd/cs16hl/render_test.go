@@ -21,6 +21,7 @@ func TestRenderCLISuite(t *testing.T) { suite.Run(t, new(RenderCLISuite)) }
 func (s *RenderCLISuite) run(args ...string) int {
 	s.stdout.Reset()
 	s.stderr.Reset()
+
 	return run(context.Background(), append([]string{"render"}, args...), &s.stdout, &s.stderr)
 }
 
@@ -34,6 +35,7 @@ func (s *RenderCLISuite) TestParseClips() {
 			{Start: 500 * time.Second, End: 510 * time.Second},
 		}, got)
 	})
+
 	for _, bad := range []string{"", "5", "a-b", "10-5", "-5-10", "5-5", "1-2,"} {
 		s.Run("should refuse "+bad, func() {
 			_, err := parseClips(bad)
@@ -51,6 +53,7 @@ func (s *RenderCLISuite) TestParseSize() {
 		s.Equal(1920, w)
 		s.Equal(1080, h)
 	})
+
 	for _, bad := range []string{"", "1280", "1280x", "x720", "0x720", "axb"} {
 		s.Run("should refuse "+bad, func() {
 			_, _, err := parseSize(bad)
@@ -78,6 +81,7 @@ func (s *RenderCLISuite) TestJob() {
 		s.Equal(domain.Output{Path: "/o.mp4", Width: 1280, Height: 720, FPS: 60}, job.Output)
 		s.Require().NoError(job.Validate())
 	})
+
 	s.Run("should name no transitions for hard cuts", func() {
 		opts.transition = "none"
 
@@ -86,6 +90,7 @@ func (s *RenderCLISuite) TestJob() {
 		s.Require().NoError(err)
 		s.Empty(job.Transitions)
 	})
+
 	s.Run("should carry the music and the volumes", func() {
 		opts.music, opts.musicVol, opts.gameVol = "/m/song.mp3", 0.5, 0.8
 
@@ -95,6 +100,7 @@ func (s *RenderCLISuite) TestJob() {
 		s.Equal(&domain.Music{Path: "/m/song.mp3", Volume: 0.5}, job.Music)
 		s.InDelta(0.8, job.GameVolume, 0)
 	})
+
 	s.Run("should name no music by default", func() {
 		opts.music = ""
 
@@ -128,7 +134,11 @@ func (s *RenderCLISuite) TestExitCodes() {
 		{"bad flag", []string{"-bogus"}, exitUsage},
 		{"missing demo", []string{"-dir", "/x", "nope", "-out", "o.mp4", "-clips", "1-2"},
 			exitRuntime},
-		{"bad clips", []string{"-dir", "/x", "nope", "-out", "o.mp4", "-clips", "9-1"}, exitRuntime},
+		{
+			"bad clips",
+			[]string{"-dir", "/x", "nope", "-out", "o.mp4", "-clips", "9-1"},
+			exitRuntime,
+		},
 	}
 	for _, tt := range tests {
 		s.Run("should exit with "+tt.name, func() {

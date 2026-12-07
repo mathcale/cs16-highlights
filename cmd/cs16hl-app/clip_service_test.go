@@ -50,7 +50,9 @@ func (s *ClipServiceSuite) TestSaveRejectsAnInvalidClip() {
 }
 
 func (s *ClipServiceSuite) TestMatchesKeepSeparateLists() {
-	list := ClipList{Clips: []ClipDTO{{ID: "a", Start: 1, End: 5, Source: "manual", Transition: "none"}}}
+	list := ClipList{
+		Clips: []ClipDTO{{ID: "a", Start: 1, End: 5, Source: "manual", Transition: "none"}},
+	}
 
 	s.Require().NoError(s.svc.Save("/d.dem", 1, list))
 	first, err := s.svc.Load("/d.dem", 0)

@@ -26,6 +26,7 @@ func (s *FinderSuite) playwright(build, dir string) string {
 	p := filepath.Join(s.home, ".cache", "ms-playwright", build, dir, "chrome")
 	s.Require().NoError(os.MkdirAll(filepath.Dir(p), 0o750))
 	s.Require().NoError(os.WriteFile(p, nil, 0o600))
+
 	return p
 }
 
@@ -38,6 +39,7 @@ func (s *FinderSuite) TestOrder() {
 		s.Require().NoError(err)
 		s.Equal("/opt/chrome", got)
 	})
+
 	s.Run("should use the environment variable next", func() {
 		s.T().Setenv(ChromiumEnv, "/env/chrome")
 
@@ -46,10 +48,12 @@ func (s *FinderSuite) TestOrder() {
 		s.Require().NoError(err)
 		s.Equal("/env/chrome", got)
 	})
+
 	s.Run("should find chromium on PATH before Playwright", func() {
 		bin := s.T().TempDir()
 		exe := filepath.Join(bin, "chromium")
-		s.Require().NoError(os.WriteFile(exe, []byte("#!/bin/sh\n"), 0o700)) //nolint:gosec // test stub
+		err := os.WriteFile(exe, []byte("#!/bin/sh\n"), 0o700) //nolint:gosec // test stub
+		s.Require().NoError(err)
 		s.T().Setenv("PATH", bin)
 		s.playwright("chromium-1200", "chrome-linux64")
 
@@ -72,6 +76,7 @@ func (s *FinderSuite) TestPlaywrightFallback() {
 		s.Require().NoError(err)
 		s.Equal(want, got)
 	})
+
 	s.Run("should report that none was found", func() {
 		s.SetupTest()
 

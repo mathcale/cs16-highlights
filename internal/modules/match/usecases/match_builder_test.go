@@ -26,6 +26,7 @@ func (s *MatchBuilderSuite) build(sc *fx.Script) (*MatchBuilder, []domain.Match)
 	for _, ev := range sc.Events() {
 		b.Apply(ev)
 	}
+
 	return b, b.Finish()
 }
 
@@ -33,6 +34,7 @@ func (s *MatchBuilderSuite) one(sc *fx.Script) domain.Match {
 	s.T().Helper()
 	_, ms := s.build(sc)
 	s.Require().Len(ms, 1)
+
 	return ms[0]
 }
 
@@ -124,13 +126,16 @@ func (s *MatchBuilderSuite) TestRounds() {
 			{ct, domain.RoundEndTimeExpired},
 		}
 		sc := s.live()
+
 		for i, c := range cases {
 			start := float64(i) * 100
 			sc.RoundStart(start+1).End(start+60, c.winner, c.reason)
 		}
+
 		m := s.one(sc.Finish(500))
 
 		s.Require().Len(m.Rounds, len(cases))
+
 		for i, c := range cases {
 			s.Equal(c.winner, m.Rounds[i].Winner)
 			s.Equal(c.reason, m.Rounds[i].Reason)
@@ -193,13 +198,16 @@ func (s *MatchBuilderSuite) TestRounds() {
 
 func tenRoster() []domain.RosterEntry {
 	var r []domain.RosterEntry
+
 	for slot := domain.Slot(1); slot <= 10; slot++ {
 		team := ct
 		if slot > 5 {
 			team = ter
 		}
+
 		r = append(r, domain.RosterEntry{Slot: slot, Team: team})
 	}
+
 	return r
 }
 
@@ -364,8 +372,10 @@ func (s *MatchBuilderSuite) TestRoster() {
 			Join(0, 3, "a").Join(0, 4, "b").Join(0, 5, "c").Team(0, 3, ct).
 			RoundStart(1).Kill(5, 3, 4, "ak47").Kill(6, 5, 4, "ak47").
 			End(20, ct, domain.RoundEndElimination).Finish(40))
-		s.Equal([]domain.RosterEntry{{Slot: 3, Team: ct}, {Slot: 4, Team: ter}, {Slot: 5, Team: ct}},
-			m.Rounds[0].Roster)
+		s.Equal(
+			[]domain.RosterEntry{{Slot: 3, Team: ct}, {Slot: 4, Team: ter}, {Slot: 5, Team: ct}},
+			m.Rounds[0].Roster,
+		)
 	})
 
 	s.Run("should fall back to the last playing team of a player who died into spectators", func() {
@@ -655,6 +665,7 @@ func (s *MatchBuilderSuite) TestPlayers() {
 		s.Equal("new", p1.Name)
 		s.Equal("STEAM_0:1:42", p1.SteamID)
 		s.Equal(ct, p1.Team)
+
 		p6, _ := m.Player(6)
 		s.Equal(ct, p6.Team)
 		s.Equal([]int{8, 3}, []int{p6.Frags, p6.Deaths})
@@ -683,8 +694,10 @@ func (s *MatchBuilderSuite) TestPlayers() {
 
 		killer, _ := m.Player(3)
 		victim, _ := m.Player(4)
+
 		s.Empty(killer.Name)
 		s.Equal(domain.Slot(4), victim.Slot)
+
 		_, world := m.Player(domain.World)
 		s.False(world)
 	})

@@ -27,6 +27,7 @@ func (s *ModuleSuite) SetupTest() {
 func (s *ModuleSuite) get(m *Module, target string) *httptest.ResponseRecorder {
 	rec := httptest.NewRecorder()
 	m.Handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, target, nil))
+
 	return rec
 }
 
@@ -37,6 +38,7 @@ func (s *ModuleSuite) TestServesLayeredFilesAndTheCachedPack() {
 	s.Run("should serve a layered file", func() {
 		s.Equal(http.StatusOK, s.get(m, "/files/cs/sprites/hud.txt").Code)
 	})
+
 	s.Run("should build the core pack into the cache directory", func() {
 		s.Equal(http.StatusOK, s.get(m, "/files/cs/packs/cstrike-core.pk3").Code)
 

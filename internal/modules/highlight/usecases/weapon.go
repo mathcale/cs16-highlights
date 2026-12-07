@@ -31,30 +31,35 @@ func weaponDisplay(w string) string {
 	if d, ok := weaponNames[n]; ok {
 		return d
 	}
+
 	return strings.ToUpper(n)
 }
 
-// killsTitle is "4K with AK-47" when every kill used the same weapon, else "4K".
 func killsTitle(kills []md.Kill) string {
 	title := fmt.Sprintf("%dK", len(kills))
+
 	w := normalizeWeapon(kills[0].Weapon)
 	if w == "" {
 		return title
 	}
+
 	for _, k := range kills[1:] {
 		if normalizeWeapon(k.Weapon) != w {
 			return title
 		}
 	}
+
 	return title + " with " + weaponDisplay(w)
 }
 
 func weaponTags(kills []md.Kill) []string {
 	var tags []string
+
 	for _, k := range kills {
 		if w := normalizeWeapon(k.Weapon); w != "" {
 			tags = append(tags, w)
 		}
 	}
+
 	return tags
 }

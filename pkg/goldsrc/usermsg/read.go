@@ -16,15 +16,19 @@ func cstring(r *bitio.Reader, buf []byte) []byte {
 	if r.Err() != nil {
 		return nil
 	}
+
 	rest := buf[r.BytePos():]
 	if len(rest) == 0 {
 		r.ReadBytes(1) // sets the sticky overflow error
+
 		return nil
 	}
+
 	i := bytes.IndexByte(rest, 0)
 	if i < 0 {
 		return r.ReadBytes(len(rest))
 	}
+
 	return r.ReadBytes(i + 1)[:i]
 }
 
@@ -32,6 +36,7 @@ func finish(name string, r *bitio.Reader) error {
 	if r.Err() != nil {
 		return wrapTruncated(name)
 	}
+
 	return nil
 }
 

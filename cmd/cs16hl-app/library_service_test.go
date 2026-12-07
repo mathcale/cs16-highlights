@@ -29,6 +29,7 @@ func (s *LibraryServiceSuite) SetupTest() {
 	s.asked, s.chosen, s.pickErr = "", "", nil
 	pick := func(dir string) (string, error) {
 		s.asked = dir
+
 		return s.chosen, s.pickErr
 	}
 	s.svc = &LibraryService{settings: s.store, pickFolder: pick, pickDemo: pick}
@@ -38,18 +39,21 @@ func (s *LibraryServiceSuite) TestDefaultDir() {
 	s.Run("should use the Steam default when nothing was chosen", func() {
 		s.Equal("/env/demos", s.svc.DefaultDir())
 	})
+
 	s.Run("should use the remembered folder when it exists", func() {
 		dir := s.T().TempDir()
 		s.Require().NoError(s.store.save(librarySettings{Folder: dir}))
 
 		s.Equal(dir, s.svc.DefaultDir())
 	})
+
 	s.Run("should fall back when the remembered folder is gone", func() {
 		gone := filepath.Join(s.T().TempDir(), "gone")
 		s.Require().NoError(s.store.save(librarySettings{Folder: gone}))
 
 		s.Equal("/env/demos", s.svc.DefaultDir())
 	})
+
 	s.Run("should fall back when the remembered path is a file", func() {
 		file := filepath.Join(s.T().TempDir(), "a.dem")
 		s.Require().NoError(os.WriteFile(file, nil, 0o600))
@@ -57,6 +61,7 @@ func (s *LibraryServiceSuite) TestDefaultDir() {
 
 		s.Equal("/env/demos", s.svc.DefaultDir())
 	})
+
 	s.Run("should fall back when the settings file is damaged", func() {
 		s.Require().NoError(os.MkdirAll(filepath.Dir(s.store.path), 0o750))
 		s.Require().NoError(os.WriteFile(s.store.path, []byte("{nope"), 0o600))
@@ -77,12 +82,14 @@ func (s *LibraryServiceSuite) TestChooseFolder() {
 		s.Equal("/now", s.asked)
 		s.Equal(dir, s.svc.DefaultDir())
 	})
+
 	s.Run("should start in the default folder without a current one", func() {
 		_, err := s.svc.ChooseFolder("")
 
 		s.Require().NoError(err)
 		s.Equal("/env/demos", s.asked)
 	})
+
 	s.Run("should keep the old folder when the user cancels", func() {
 		dir := s.T().TempDir()
 		s.Require().NoError(s.store.save(librarySettings{Folder: dir}))
@@ -94,6 +101,7 @@ func (s *LibraryServiceSuite) TestChooseFolder() {
 		s.Empty(got)
 		s.Equal(dir, s.svc.DefaultDir())
 	})
+
 	s.Run("should report a dialog error", func() {
 		s.pickErr = errors.New("boom")
 

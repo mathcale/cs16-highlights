@@ -30,4 +30,4 @@ lint-fix:
 	@golangci-lint run --fix
 
 fmt:
-	@gofmt -w .
+	@golangci-lint fmt

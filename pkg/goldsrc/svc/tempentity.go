@@ -17,6 +17,7 @@ var teSize = func() [teTable]int8 {
 	for i := range t {
 		t[i] = teUnknown
 	}
+
 	for typ, n := range map[int]int8{
 		0: 24, 1: 20, 2: 6, 3: 11, 4: 6, 5: 10, 6: 12, 7: 17, 8: 16, 9: 6, 10: 6, 11: 6,
 		12: 8, 14: 9, 15: 19, 17: 10, 18: 16, 19: 24, 20: 24, 21: 24, 22: 10, 23: 11,
@@ -27,24 +28,30 @@ var teSize = func() [teTable]int8 {
 	} {
 		t[typ] = n
 	}
+
 	t[teBSPDecal] = teSpecial
 	t[teTextMessage] = teSpecial
+
 	return t
 }()
 
 func (p *Parser) tempEntity() error {
 	r := &p.r
+
 	typ := int(r.ReadUint8())
 	if r.Err() != nil {
 		return nil
 	}
+
 	if typ >= teTable || teSize[typ] == teUnknown {
 		return fmt.Errorf("%w: temp entity type %d", ErrBadMessage, typ)
 	}
+
 	switch typ {
 	case teBSPDecal:
 		// position, decal index, entity, and the model index only when the entity is set
 		r.Skip(6 + 2)
+
 		if r.ReadUint16() != 0 {
 			r.Skip(2)
 		}
@@ -53,6 +60,7 @@ func (p *Parser) tempEntity() error {
 	default:
 		r.Skip(int(teSize[typ]))
 	}
+
 	return nil
 }
 
@@ -63,8 +71,10 @@ func (p *Parser) textMessage() {
 	r.Skip(1 + 2 + 2)
 	effect := r.ReadUint8()
 	r.Skip(8 + 6)
+
 	if effect == 2 {
 		r.Skip(2)
 	}
+
 	p.skipString()
 }

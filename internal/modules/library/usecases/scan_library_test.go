@@ -130,11 +130,13 @@ func (s *ScanLibrarySuite) TestPerFileErrorsDoNotFailTheScan() {
 
 	s.Require().NoError(err)
 	s.Require().Len(got, 3)
+
 	errs := map[string]string{}
 	for _, d := range got {
 		errs[d.Name] = d.Err
 		s.False(d.Junk, "failed files are not junk")
 	}
+
 	s.NotEmpty(errs["open.dem"])
 	s.Contains(errs["open.dem"], fs.ErrPermission.Error())
 }
@@ -167,11 +169,15 @@ func (s *ScanLibrarySuite) TestCancellationStopsTheScan() {
 		infos[i] = fx.Info(fmt.Sprintf("%02d.dem", i), 1, s.base.Add(time.Duration(i)))
 		s.source.On("Open", infos[i].Path).Return(open(), int64(1), nil)
 	}
+
 	s.source.On("List", "/demos").Return(infos, nil)
 	s.cache.On("Get", mock.Anything, mock.Anything, mock.Anything).Return(domain.Metadata{}, false)
 	s.cache.On("Put", mock.Anything, mock.Anything, mock.Anything, mock.Anything).Return()
+
 	ctx, cancel := context.WithCancel(context.Background())
+
 	var reads atomic.Int32
+
 	s.reader.On("Read", mock.Anything, mock.Anything, mock.Anything).
 		Run(func(mock.Arguments) {
 			if reads.Add(1) == 3 {
@@ -187,11 +193,13 @@ func (s *ScanLibrarySuite) TestCancellationStopsTheScan() {
 
 func (s *ScanLibrarySuite) TestConcurrencyIsBounded() {
 	const files, limit = 40, 3
+
 	infos := make([]domain.FileInfo, files)
 	for i := range infos {
 		infos[i] = fx.Info(fmt.Sprintf("%02d.dem", i), 1, s.base.Add(time.Duration(i)))
 		s.source.On("Open", infos[i].Path).Return(open(), int64(1), nil)
 	}
+
 	s.source.On("List", "/demos").Return(infos, nil)
 	s.cache.On("Get", mock.Anything, mock.Anything, mock.Anything).Return(domain.Metadata{}, false)
 	s.cache.On("Put", mock.Anything, mock.Anything, mock.Anything, mock.Anything).Return()
@@ -200,6 +208,7 @@ func (s *ScanLibrarySuite) TestConcurrencyIsBounded() {
 		mu          sync.Mutex
 		running, hi int
 	)
+
 	s.reader.On("Read", mock.Anything, mock.Anything, mock.Anything).
 		Run(func(mock.Arguments) {
 			mu.Lock()

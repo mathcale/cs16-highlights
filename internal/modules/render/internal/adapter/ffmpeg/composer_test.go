@@ -29,11 +29,13 @@ func request(durations []time.Duration, ts ...domain.Transition) port.ComposeReq
 			Path: "/tmp/c" + strconv.Itoa(i) + ".mp4", Duration: d,
 		})
 	}
+
 	return req
 }
 
 func norm(i int) string {
 	n := strconv.Itoa(i)
+
 	return "[" + n + ":v]settb=AVTB,fps=60,setsar=1,format=yuv420p[v" + n + "];[" + n +
 		":a]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo[a" + n + "]"
 }
@@ -101,6 +103,7 @@ func (s *ComposerSuite) TestBuildArgs() {
 			"-c", "copy", "-movflags", "+faststart", "/tmp/j.mp4",
 		}, args)
 	})
+
 	s.Run("should list every input, map the joined streams and encode", func() {
 		req := request([]time.Duration{8 * time.Second, 5 * time.Second})
 
@@ -123,6 +126,7 @@ func (s *ComposerSuite) TestCompose() {
 
 		s.Require().ErrorIs(err, domain.ErrNoClips)
 	})
+
 	s.Run("should report a missing ffmpeg binary", func() {
 		c := NewComposer("/definitely/not/ffmpeg")
 
@@ -130,6 +134,7 @@ func (s *ComposerSuite) TestCompose() {
 
 		s.Require().ErrorContains(err, "ffmpeg join")
 	})
+
 	s.Run("should report a cancelled context as such", func() {
 		ctx, cancel := context.WithCancel(context.Background())
 		cancel()
@@ -144,6 +149,7 @@ const musicChain = "aresample=48000,aformat=sample_fmts=fltp:channel_layouts=ste
 
 func (s *ComposerSuite) TestAudioGraph() {
 	fade := domain.Transition{Kind: domain.TransitionFade, Duration: time.Second}
+
 	tests := []struct {
 		name string
 		req  port.ComposeRequest
@@ -207,11 +213,13 @@ func (s *ComposerSuite) TestAudioGraph() {
 
 func withMusic(req port.ComposeRequest, m *domain.Music, game float64) port.ComposeRequest {
 	req.Music, req.GameVolume = m, game
+
 	return req
 }
 
 func (s *ComposerSuite) TestMusicArgs() {
 	track := &domain.Music{Path: "/m/a.mp3"}
+
 	s.Run("should loop the music input after the clips and keep the video of one clip", func() {
 		req := withMusic(request([]time.Duration{10 * time.Second}), track, 1)
 
@@ -225,6 +233,7 @@ func (s *ComposerSuite) TestMusicArgs() {
 			"-movflags", "+faststart", "/tmp/j.mp4",
 		}, args)
 	})
+
 	s.Run("should append the mix to the join graph and map it", func() {
 		req := withMusic(request([]time.Duration{8 * time.Second, 5 * time.Second}), track, 1)
 
@@ -239,6 +248,7 @@ func (s *ComposerSuite) TestMusicArgs() {
 			"-movflags", "+faststart", "/tmp/j.mp4",
 		}, args)
 	})
+
 	s.Run("should leave the arguments alone without music and a default volume", func() {
 		for _, game := range []float64{0, 1} {
 			args := buildArgs(withMusic(request([]time.Duration{8 * time.Second}), nil, game))

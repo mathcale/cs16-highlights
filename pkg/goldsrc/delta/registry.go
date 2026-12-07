@@ -36,6 +36,7 @@ func mustMeta() *Description {
 	if err != nil {
 		panic(err)
 	}
+
 	return d
 }
 
@@ -61,7 +62,9 @@ func (g *Registry) Define(name string, fields []Field) (*Description, error) {
 	if err != nil {
 		return nil, err
 	}
+
 	g.descs[name] = d
+
 	return d, nil
 }
 
@@ -71,12 +74,15 @@ func (g *Registry) ReadDescription(r *bitio.Reader, name string, count int) (*De
 	if count < 0 || count > MaxFields {
 		return nil, fmt.Errorf("%w: %s has %d", ErrTooManyFields, name, count)
 	}
+
 	fields := make([]Field, count)
+
 	var v Values
 	for i := range fields {
 		if err := Meta.Decode(r, nil, &v, 0); err != nil {
 			return nil, fmt.Errorf("delta: %s field %d: %w", name, i, err)
 		}
+
 		fields[i] = Field{
 			Name:           v.Str[metaName],
 			Flags:          uint32(v.Num[metaFlags]),
@@ -87,5 +93,6 @@ func (g *Registry) ReadDescription(r *bitio.Reader, name string, count int) (*De
 			PostMultiplier: float32(v.Num[metaPostMultiplier]),
 		}
 	}
+
 	return g.Define(name, fields)
 }

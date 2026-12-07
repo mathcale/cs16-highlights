@@ -24,17 +24,21 @@ func FuzzFrameReader(f *testing.F) {
 
 	f.Fuzz(func(t *testing.T, body []byte) {
 		fr := newFrameReader(bytes.NewReader(body), Header{DirectoryOffset: 600}, 1<<17)
+
 		var consumed int64 = HeaderSize
+
 		for fr.Next() {
 			fm := fr.Frame()
 			if fm.Offset < consumed {
 				t.Fatalf("offset went backwards: %d < %d", fm.Offset, consumed)
 			}
+
 			consumed = fm.Offset
 			if fm.Net != nil && len(fm.Net.Msg) > MaxMessageLength {
 				t.Fatalf("message too long: %d", len(fm.Net.Msg))
 			}
 		}
+
 		if fr.Truncated() && fr.Err() != nil {
 			t.Fatalf("truncated with error: %v", fr.Err())
 		}
@@ -47,9 +51,11 @@ func BenchmarkFrameReaderMemory(b *testing.B) {
 		w.netFrame(FrameNetMessage, float32(i), int32(i), NetFrame{Msg: make([]byte, 400)})
 		w.clientData(float32(i), int32(i), ClientData{})
 	}
+
 	data := w.Bytes()
 	b.SetBytes(int64(len(data)))
 	b.ReportAllocs()
+
 	for b.Loop() {
 		fr := NewFrameReader(bytes.NewReader(data), Header{})
 		for fr.Next() {

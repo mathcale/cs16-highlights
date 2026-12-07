@@ -18,9 +18,11 @@ func (w *bitWriter) bits(v uint32, n uint) {
 		if w.nbit%8 == 0 {
 			w.buf = append(w.buf, 0)
 		}
+
 		if v>>i&1 == 1 {
 			w.buf[len(w.buf)-1] |= 1 << (w.nbit % 8)
 		}
+
 		w.nbit++
 	}
 }
@@ -29,8 +31,10 @@ func (w *bitWriter) sbits(v int32, n uint) {
 	if v < 0 {
 		w.bits(1, 1)
 		w.bits(uint32(-v), n-1)
+
 		return
 	}
+
 	w.bits(0, 1)
 	w.bits(uint32(v), n-1)
 }
@@ -39,6 +43,7 @@ func (w *bitWriter) str(s string) {
 	for i := 0; i < len(s); i++ {
 		w.bits(uint32(s[i]), 8)
 	}
+
 	w.bits(0, 8)
 }
 
@@ -47,7 +52,9 @@ func (w *bitWriter) mask(m uint64) {
 	for x := m; x != 0; x >>= 8 {
 		n++
 	}
+
 	w.bits(uint32(n), 3)
+
 	for i := uint(0); i < n; i++ {
 		w.bits(uint32(m>>(8*i))&0xff, 8)
 	}
@@ -59,6 +66,7 @@ func TestDeltaSuite(t *testing.T) { suite.Run(t, new(DeltaSuite)) }
 
 func (s *DeltaSuite) description() *Description {
 	s.T().Helper()
+
 	d, err := NewDescription("test", []Field{
 		{Name: "u", Flags: TypeInteger, Bits: 10},
 		{Name: "s", Flags: TypeInteger | TypeSigned, Bits: 9},
@@ -69,6 +77,7 @@ func (s *DeltaSuite) description() *Description {
 		{Name: "p", Flags: TypeInteger, Bits: 4, PostMultiplier: 2},
 	})
 	s.Require().NoError(err)
+
 	return d
 }
 
@@ -89,6 +98,7 @@ func (s *DeltaSuite) TestDecode() {
 	s.Run("should decode every field kind", func() {
 		var w bitWriter
 		s.encode(&w)
+
 		var v Values
 		s.Require().NoError(d.Decode(bitio.NewReader(w.buf), nil, &v, 10))
 		s.InDelta(1000, v.Num[0], 1e-9)
@@ -104,8 +114,10 @@ func (s *DeltaSuite) TestDecode() {
 		var w bitWriter
 		w.mask(0b10)
 		w.sbits(7, 9)
+
 		from := Values{}
 		from.Num[0], from.Str[5] = 42, "old"
+
 		var to Values
 		s.Require().NoError(d.Decode(bitio.NewReader(w.buf), &from, &to, 0))
 		s.InDelta(42, to.Num[0], 1e-9)
@@ -117,6 +129,7 @@ func (s *DeltaSuite) TestDecode() {
 		var w bitWriter
 		w.mask(1)
 		w.bits(5, 10)
+
 		v := Values{}
 		v.Num[1] = 3
 		s.Require().NoError(d.Decode(bitio.NewReader(w.buf), &v, &v, 0))
@@ -127,6 +140,7 @@ func (s *DeltaSuite) TestDecode() {
 	s.Run("should zero absent fields without a previous state", func() {
 		var w bitWriter
 		w.mask(0)
+
 		to := Values{}
 		to.Num[2], to.Str[5] = 9, "x"
 		s.Require().NoError(d.Decode(bitio.NewReader(w.buf), nil, &to, 0))
@@ -137,6 +151,7 @@ func (s *DeltaSuite) TestDecode() {
 	s.Run("should fail on truncated input", func() {
 		var w bitWriter
 		s.encode(&w)
+
 		var v Values
 		s.Error(d.Decode(bitio.NewReader(w.buf[:4]), nil, &v, 0))
 	})
@@ -155,16 +170,19 @@ func (s *DeltaSuite) TestSkip() {
 		for _, m := range []uint64{0, 1, 0b100000, 0b1010101, 0b1111111, 1 << 40} {
 			var w bitWriter
 			w.mask(m)
+
 			for i := 0; i < d.NumFields(); i++ {
 				if m>>uint(i)&1 == 0 {
 					continue
 				}
+
 				if i == 5 {
 					w.str("abc")
 				} else {
 					w.bits(1, uint(d.Fields[i].Bits))
 				}
 			}
+
 			w.bits(0b101, 3)
 			a, b := bitio.NewReader(w.buf), bitio.NewReader(w.buf)
 			s.Require().NoError(d.Skip(a))
@@ -206,6 +224,7 @@ func (s *DeltaSuite) TestRegistry() {
 
 	s.Run("should read a description round trip", func() {
 		var w bitWriter
+
 		field := func(flags uint32, name string, bits uint32, mult float32) {
 			w.mask(0b1111111)
 			w.bits(flags, 32)
@@ -218,6 +237,7 @@ func (s *DeltaSuite) TestRegistry() {
 		}
 		field(TypeInteger, "a", 12, 1)
 		field(TypeFloat|TypeSigned, "b", 16, 8)
+
 		g := NewRegistry()
 		d, err := g.ReadDescription(bitio.NewReader(w.buf), "thing", 2)
 		s.Require().NoError(err)
@@ -237,6 +257,7 @@ func (s *DeltaSuite) TestRegistry() {
 func FuzzDecode(f *testing.F) {
 	f.Add([]byte{0x07, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff})
 	f.Add([]byte{})
+
 	d, err := NewDescription("fuzz", []Field{
 		{Name: "a", Flags: TypeInteger, Bits: 32},
 		{Name: "b", Flags: TypeString, Bits: 8},
@@ -246,6 +267,7 @@ func FuzzDecode(f *testing.F) {
 	if err != nil {
 		f.Fatal(err)
 	}
+
 	f.Fuzz(func(_ *testing.T, data []byte) {
 		_ = d.Skip(bitio.NewReader(data))
 		_ = d.Decode(bitio.NewReader(data), nil, &Values{}, 1)

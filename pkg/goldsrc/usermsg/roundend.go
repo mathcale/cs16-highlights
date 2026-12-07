@@ -62,6 +62,7 @@ var textRoundEnds = map[string]roundEnd{
 // CHalfLifeMultiplay::EndRoundMessage in the game code. ok is false for any other key.
 func RoundEndFromTextMsg(key string) (winner Team, reason RoundEndReason, ok bool) {
 	e, ok := textRoundEnds[key]
+
 	return e.winner, e.reason, ok
 }
 

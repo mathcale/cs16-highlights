@@ -17,7 +17,6 @@ const (
 	codecFlag    = "-c:v"
 )
 
-// encoder is an ffmpeg process that turns a stream of JPEG frames into H.264.
 type encoder struct {
 	cmd    *exec.Cmd
 	stdin  io.WriteCloser
@@ -25,7 +24,10 @@ type encoder struct {
 }
 
 func startEncoder(
-	ctx context.Context, ffmpeg string, out domain.Output, dest string,
+	ctx context.Context,
+	ffmpeg string,
+	out domain.Output,
+	dest string,
 ) (*encoder, error) {
 	args := []string{
 		"-y", "-nostdin", "-loglevel", "error",
@@ -35,29 +37,32 @@ func startEncoder(
 		dest,
 	}
 	cmd := exec.CommandContext(ctx, ffmpeg, args...) //nolint:gosec // args are a slice, no shell
+
 	var stderr bytes.Buffer
+
 	cmd.Stderr = &stderr
+
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
 		return nil, err
 	}
+
 	if err := cmd.Start(); err != nil {
 		return nil, fmt.Errorf("start ffmpeg: %w", err)
 	}
+
 	return &encoder{cmd: cmd, stdin: stdin, stderr: &stderr}, nil
 }
 
-// finish closes the input and waits for ffmpeg to write the file.
 func (e *encoder) finish() error {
 	_ = e.stdin.Close()
 	if err := e.cmd.Wait(); err != nil {
 		return fmt.Errorf("ffmpeg encode: %w: %s", err, tail(e.stderr.String()))
 	}
+
 	return nil
 }
 
-// mux puts the audio (f32le, 48 kHz, stereo) next to the encoded video and encodes it to AAC;
-// the video is copied.
 func mux(ctx context.Context, ffmpeg, video, audio, dest string) error {
 	args := []string{
 		"-y", "-nostdin", "-loglevel", "error",
@@ -67,15 +72,20 @@ func mux(ctx context.Context, ffmpeg, video, audio, dest string) error {
 		"-shortest", "-movflags", "+faststart",
 		dest,
 	}
+
 	var stderr bytes.Buffer
+
 	cmd := exec.CommandContext(ctx, ffmpeg, args...) //nolint:gosec // args are a slice, no shell
+
 	cmd.Stderr = &stderr
 	if err := cmd.Run(); err != nil {
 		if ctxErr := ctx.Err(); ctxErr != nil {
 			return ctxErr
 		}
+
 		return fmt.Errorf("ffmpeg mux: %w: %s", err, tail(stderr.String()))
 	}
+
 	return nil
 }
 
@@ -84,5 +94,6 @@ func tail(s string) string {
 	if len(s) > errTailBytes {
 		s = "..." + s[len(s)-errTailBytes:]
 	}
+
 	return s
 }

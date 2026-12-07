@@ -2,13 +2,10 @@ package domain
 
 import "time"
 
-// Settings tunes the rules. The zero value is not valid; use DefaultSettings.
 type Settings struct {
-	PreRoll         time.Duration
-	PostRoll        time.Duration
-	MultiKillWindow time.Duration
-	// MultiKillLongWindow is the longest pause between two kills of a chain of three or more
-	// (a double still needs MultiKillWindow). It must not be shorter than MultiKillWindow.
+	PreRoll             time.Duration
+	PostRoll            time.Duration
+	MultiKillWindow     time.Duration
 	MultiKillLongWindow time.Duration
 	AWPKillWindow       time.Duration
 	MergeGap            time.Duration
@@ -16,11 +13,8 @@ type Settings struct {
 	MergeBonus          float64
 	HeadshotStreakMin   int
 	ClutchMinEnemies    int
-	// HeadshotStreakGap is the longest pause between two headshots of a streak in a match
-	// without rounds.
-	HeadshotStreakGap time.Duration
-	// MaxClip is the longest clip a time-windowed rule may produce.
-	MaxClip time.Duration
+	HeadshotStreakGap   time.Duration
+	MaxClip             time.Duration
 }
 
 func DefaultSettings() Settings {
@@ -54,5 +48,6 @@ func (s Settings) Validate() error {
 	case s.HeadshotStreakMin < 2, s.ClutchMinEnemies < 2:
 		return ErrInvalidSettings
 	}
+
 	return nil
 }

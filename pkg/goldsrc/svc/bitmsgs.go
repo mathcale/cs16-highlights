@@ -54,16 +54,20 @@ func (p *Parser) bindDescription(name string, d *delta.Description) {
 func (p *Parser) deltaDescription() error {
 	r := &p.r
 	name := r.ReadString()
+
 	count := int(r.ReadUint16())
 	if r.Err() != nil {
 		return nil
 	}
+
 	d, err := p.deltas.ReadDescription(r, name, count)
 	if err != nil {
 		return err
 	}
+
 	r.EndBits()
 	p.bindDescription(name, d)
+
 	return nil
 }
 
@@ -71,6 +75,7 @@ func (p *Parser) skipDelta(d *delta.Description, name string) error {
 	if d == nil {
 		return fmt.Errorf("%w: %s", delta.ErrNilDesc, name)
 	}
+
 	return d.Skip(&p.r)
 }
 
@@ -79,6 +84,7 @@ func (p *Parser) skipBits(n uint) {
 	for ; n > 32; n -= 32 {
 		p.r.ReadBits(32)
 	}
+
 	p.r.ReadBits(n)
 }
 
@@ -91,22 +97,28 @@ func (p *Parser) skipBitString() {
 // index with an optional event_t delta, and an optional fire delay.
 func (p *Parser) event() error {
 	r := &p.r
+
 	n := int(r.ReadBits(5))
 	for i := 0; i < n && r.Err() == nil; i++ {
 		r.ReadBits(maxEventBits)
+
 		if r.ReadBit() {
 			r.ReadBits(maxEntityBits)
+
 			if r.ReadBit() {
 				if err := p.skipDelta(p.descs.event, descEvent); err != nil {
 					return err
 				}
 			}
 		}
+
 		if r.ReadBit() {
 			r.ReadBits(16)
 		}
 	}
+
 	r.EndBits()
+
 	return nil
 }
 
@@ -114,13 +126,17 @@ func (p *Parser) event() error {
 func (p *Parser) eventReliable() error {
 	r := &p.r
 	r.ReadBits(maxEventBits)
+
 	if err := p.skipDelta(p.descs.event, descEvent); err != nil {
 		return err
 	}
+
 	if r.ReadBit() {
 		r.ReadBits(16)
 	}
+
 	r.EndBits()
+
 	return nil
 }
 
@@ -128,25 +144,33 @@ func (p *Parser) eventReliable() error {
 // bits), an optional position, and an optional pitch.
 func (p *Parser) sound() error {
 	r := &p.r
+
 	flags := r.ReadBits(soundFlagBits)
 	if flags&soundFlagVolume != 0 {
 		r.ReadBits(8)
 	}
+
 	if flags&soundFlagAttn != 0 {
 		r.ReadBits(8)
 	}
+
 	r.ReadBits(3)
 	r.ReadBits(maxEntityBits)
+
 	if flags&soundFlagLarge != 0 {
 		r.ReadBits(16)
 	} else {
 		r.ReadBits(8)
 	}
+
 	r.ReadBitVec3Coord()
+
 	if flags&soundFlagPitch != 0 {
 		r.ReadBits(8)
 	}
+
 	r.EndBits()
+
 	return nil
 }
 
@@ -157,19 +181,25 @@ func (p *Parser) clientData() error {
 	if r.ReadBit() {
 		r.ReadBits(8)
 	}
+
 	if err := p.skipDelta(p.descs.clientData, descClientData); err != nil {
 		return err
 	}
+
 	for i := 0; i < maxWeapons; i++ {
 		if !r.ReadBit() {
 			break
 		}
+
 		r.ReadBits(weaponIndexBits)
+
 		if err := p.skipDelta(p.descs.weaponData, descWeaponData); err != nil {
 			return err
 		}
 	}
+
 	r.EndBits()
+
 	return nil
 }
 
@@ -179,26 +209,32 @@ func (p *Parser) pings() error {
 	for r.Err() == nil && r.ReadBit() {
 		r.ReadBits(5 + 12 + 7)
 	}
+
 	r.EndBits()
+
 	return nil
 }
 
 // resourceList: a bit-packed list of resources followed by the consistency list.
 func (p *Parser) resourceList() error {
 	r := &p.r
+
 	n := int(r.ReadBits(resourceCountBit))
 	for i := 0; i < n && r.Err() == nil; i++ {
 		r.ReadBits(4)
 		p.skipBitString()
 		p.skipBits(resourceIndexBit + resourceSizeBits)
+
 		flags := r.ReadBits(3)
 		if flags&flagCustomMD5 != 0 {
 			p.skipBits(128)
 		}
+
 		if r.ReadBit() {
 			p.skipBits(256)
 		}
 	}
+
 	if r.ReadBit() {
 		for r.Err() == nil && r.ReadBit() {
 			if r.ReadBit() {
@@ -208,7 +244,9 @@ func (p *Parser) resourceList() error {
 			}
 		}
 	}
+
 	r.EndBits()
+
 	return nil
 }
 
@@ -226,6 +264,7 @@ func (p *Parser) entityDesc(num int, custom bool) (*delta.Description, string) {
 	case p.isPlayer(num):
 		return p.descs.player, descPlayerState
 	}
+
 	return p.descs.state, descEntityState
 }
 
@@ -240,21 +279,27 @@ func (p *Parser) spawnBaseline() error {
 			if r.ReadBits(baselineEndBits) == 1<<baselineEndBits-1 {
 				break
 			}
+
 			return fmt.Errorf("%w: baseline entity %d", ErrBadMessage, num)
 		}
+
 		custom := r.ReadBits(2)&entityTypeBeam != 0
+
 		d, name := p.entityDesc(num, custom)
 		if err := p.skipDelta(d, name); err != nil {
 			return err
 		}
 	}
+
 	p.instanced = int(r.ReadBits(extraBaseBits))
 	for i := 0; i < p.instanced && r.Err() == nil; i++ {
 		if err := p.skipDelta(p.descs.state, descEntityState); err != nil {
 			return err
 		}
 	}
+
 	r.EndBits()
+
 	return nil
 }
 
@@ -276,44 +321,58 @@ type entityHeader struct {
 // the server sent instanced baselines, and for full updates an optional 6 bit offset.
 func (p *Parser) header(isDelta bool, prev int) (entityHeader, error) {
 	r := &p.r
+
 	h := entityHeader{num: prev}
 	if isDelta {
 		h.remove = r.ReadBit()
 	} else if r.ReadBit() {
 		h.num++
+
 		return p.headerTail(h, isDelta), nil
 	}
+
 	if r.ReadBit() {
 		h.num = int(r.ReadBits(maxEntityBits))
+
 		return p.headerTail(h, isDelta), nil
 	}
+
 	inc := int(r.ReadBits(6))
 	if inc == 0 && !h.remove {
 		if r.ReadBits(8) == 0 {
 			h.end = true
+
 			return h, nil
 		}
+
 		return h, fmt.Errorf("%w: zero entity increment", ErrBadEntityHeader)
 	}
+
 	h.num += inc
+
 	return p.headerTail(h, isDelta), nil
 }
 
 func (p *Parser) headerTail(h entityHeader, isDelta bool) entityHeader {
 	r := &p.r
+
 	if h.remove {
 		return h
 	}
+
 	h.custom = r.ReadBit()
+
 	instanced := false
 	if p.instanced > 0 {
 		if instanced = r.ReadBit(); instanced {
 			r.ReadBits(6)
 		}
 	}
+
 	if !isDelta && !instanced && r.ReadBit() {
 		r.ReadBits(6)
 	}
+
 	return h
 }
 
@@ -324,27 +383,34 @@ func (p *Parser) headerTail(h entityHeader, isDelta bool) entityHeader {
 func (p *Parser) packetEntities(isDelta bool) error {
 	r := &p.r
 	r.ReadUint16()
+
 	if isDelta {
 		r.ReadUint8()
 	}
+
 	num := 0
 	for r.Err() == nil {
 		h, err := p.header(isDelta, num)
 		if err != nil {
 			return err
 		}
+
 		if h.end {
 			break
 		}
+
 		num = h.num
 		if h.remove {
 			continue
 		}
+
 		d, name := p.entityDesc(num, h.custom)
 		if err := p.skipDelta(d, name); err != nil {
 			return fmt.Errorf("entity %d: %w", num, err)
 		}
 	}
+
 	r.EndBits()
+
 	return nil
 }

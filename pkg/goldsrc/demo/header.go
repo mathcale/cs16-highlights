@@ -69,17 +69,22 @@ type DirEntry struct {
 // which is not an error: FrameReader reads such demos sequentially.
 func ReadHeader(r io.ReaderAt, size int64) (Header, []DirEntry, error) {
 	var buf [HeaderSize]byte
+
 	n, err := r.ReadAt(buf[:], 0)
 	if n < HeaderSize {
 		if err != nil && !errors.Is(err, io.EOF) {
 			return Header{}, nil, fmt.Errorf("demo: read header: %w", err)
 		}
+
 		return Header{}, nil, ErrShortHeader
 	}
+
 	if !bytes.Equal(buf[:8], magic[:]) {
 		return Header{}, nil, ErrBadMagic
 	}
+
 	le := binary.LittleEndian
+
 	h := Header{
 		DemoProtocol:    int32(le.Uint32(buf[8:])),
 		NetProtocol:     int32(le.Uint32(buf[12:])),
@@ -91,6 +96,7 @@ func ReadHeader(r io.ReaderAt, size int64) (Header, []DirEntry, error) {
 	if h.DemoProtocol != SupportedDemoProtocol {
 		return h, nil, fmt.Errorf("%w: %d", ErrUnsupportedProtocol, h.DemoProtocol)
 	}
+
 	return h, readDirectory(r, size, h.DirectoryOffset), nil
 }
 
@@ -98,22 +104,28 @@ func readDirectory(r io.ReaderAt, size int64, offset int32) []DirEntry {
 	if offset <= HeaderSize || int64(offset)+4 > size {
 		return nil
 	}
+
 	var cnt [4]byte
 	if _, err := r.ReadAt(cnt[:], int64(offset)); err != nil {
 		return nil
 	}
+
 	count := int32(binary.LittleEndian.Uint32(cnt[:]))
 	if count <= 0 || count > maxDirEntries {
 		return nil
 	}
+
 	if int64(offset)+4+int64(count)*DirEntrySize > size {
 		return nil
 	}
+
 	raw := make([]byte, int(count)*DirEntrySize)
 	if _, err := r.ReadAt(raw, int64(offset)+4); err != nil {
 		return nil
 	}
+
 	le := binary.LittleEndian
+
 	entries := make([]DirEntry, count)
 	for i := range entries {
 		b := raw[i*DirEntrySize:]
@@ -128,6 +140,7 @@ func readDirectory(r io.ReaderAt, size int64, offset int32) []DirEntry {
 			FileLength:  int32(le.Uint32(b[88:])),
 		}
 	}
+
 	return entries
 }
 
@@ -135,8 +148,10 @@ func cString(b []byte) string {
 	if i := bytes.IndexByte(b, 0); i >= 0 {
 		b = b[:i]
 	}
+
 	if len(b) > maxCStringLen {
 		b = b[:maxCStringLen]
 	}
+
 	return string(b)
 }

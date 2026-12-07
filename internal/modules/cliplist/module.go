@@ -12,13 +12,13 @@ type Module struct {
 	SaveClipList *usecases.SaveClipListUseCase
 }
 
-// Config names the directory that holds one clip list file per demo.
 type Config struct {
 	Dir string
 }
 
 func New(cfg Config) *Module {
 	var store port.Store = adapter.NewFileStore(cfg.Dir)
+
 	return &Module{
 		LoadClipList: usecases.NewLoadClipListUseCase(store),
 		SaveClipList: usecases.NewSaveClipListUseCase(store),

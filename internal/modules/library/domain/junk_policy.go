@@ -25,8 +25,6 @@ func DefaultJunkPolicy() JunkPolicy {
 	}
 }
 
-// Evaluate returns the first rule the demo breaks. Files that failed to read are never junk:
-// the error is the more useful signal.
 func (p JunkPolicy) Evaluate(d DemoFile) (bool, string) {
 	switch {
 	case d.Err != "":
@@ -40,10 +38,12 @@ func (p JunkPolicy) Evaluate(d DemoFile) (bool, string) {
 	case d.Duration < p.MinDuration:
 		return true, ReasonTooShort
 	}
+
 	return false, ""
 }
 
 func (p JunkPolicy) Apply(d DemoFile) DemoFile {
 	d.Junk, d.JunkReason = p.Evaluate(d)
+
 	return d
 }

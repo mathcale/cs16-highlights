@@ -29,12 +29,14 @@ func TestHandlerSuite(t *testing.T) { suite.Run(t, new(HandlerSuite)) }
 func (s *HandlerSuite) SetupTest() {
 	base := s.T().TempDir()
 	s.root = filepath.Join(base, "Half-Life")
+
 	s.demoDir = filepath.Join(base, "demos")
 	for _, d := range []string{
 		filepath.Join(s.root, "cstrike", "maps"), s.demoDir,
 	} {
 		s.Require().NoError(os.MkdirAll(d, 0o750))
 	}
+
 	s.write(filepath.Join(s.root, "cstrike", "maps", "de_dust2.bsp"), "0123456789")
 	s.write(filepath.Join(s.root, "cstrike", "autoexec.cfg"), "echo hi")
 	s.write(filepath.Join(s.demoDir, "a.dem"), "HLDEMO-data")
@@ -48,7 +50,9 @@ func (s *HandlerSuite) newHandler(root string) *Handler {
 	if root == "" {
 		return New(Deps{})
 	}
+
 	game := os.DirFS(root)
+
 	return New(Deps{
 		Game:   game,
 		Layers: adapter.NewLayered(game),
@@ -68,8 +72,10 @@ func (s *HandlerSuite) get(target string, header ...string) *httptest.ResponseRe
 	if len(header) == 2 {
 		req.Header.Set(header[0], header[1])
 	}
+
 	rec := httptest.NewRecorder()
 	s.handler.ServeHTTP(rec, req)
+
 	return rec
 }
 
@@ -109,6 +115,7 @@ func (s *HandlerSuite) TestDemoRejections() {
 			s.demoURL(filepath.Join(s.demoDir, "dir.dem")), http.StatusNotFound},
 	}
 	s.Require().NoError(os.Mkdir(filepath.Join(s.demoDir, "dir.dem"), 0o750))
+
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
 			s.Equal(tt.want, s.get(tt.target).Code)
@@ -182,6 +189,7 @@ func (s *HandlerSuite) TestWithoutGameRoot() {
 
 func (s *HandlerSuite) layeredFixtures() {
 	s.T().Helper()
+
 	for _, d := range []string{
 		filepath.Join(s.root, "cstrike", "models"),
 		filepath.Join(s.root, "cstrike_downloads"),
@@ -189,6 +197,7 @@ func (s *HandlerSuite) layeredFixtures() {
 	} {
 		s.Require().NoError(os.MkdirAll(d, 0o750))
 	}
+
 	s.write(filepath.Join(s.root, "cstrike", "models", "Player.MDL"), "cs-player")
 	s.write(filepath.Join(s.root, "cstrike", "gfx.wad"), "cs-gfx")
 	s.write(filepath.Join(s.root, "valve", "gfx.wad"), "valve-gfx")
@@ -199,6 +208,7 @@ func (s *HandlerSuite) layeredFixtures() {
 
 func (s *HandlerSuite) TestLayeredLookup() {
 	s.layeredFixtures()
+
 	tests := []struct {
 		name   string
 		target string
@@ -230,6 +240,7 @@ func (s *HandlerSuite) TestLayeredSupportsRanges() {
 func (s *HandlerSuite) TestLayeredRejections() {
 	s.layeredFixtures()
 	s.write(filepath.Join(filepath.Dir(s.root), "outside.txt"), "outside")
+
 	tests := []struct {
 		name   string
 		target string
@@ -262,9 +273,11 @@ func (s *HandlerSuite) TestLayeredWithoutGameRoot() {
 
 func (s *HandlerSuite) corePackFixtures() {
 	s.T().Helper()
+
 	for _, d := range []string{"sprites", "sound/misc", "models"} {
 		s.Require().NoError(os.MkdirAll(filepath.Join(s.root, "cstrike", d), 0o750))
 	}
+
 	s.write(filepath.Join(s.root, "cstrike", "sprites", "hud.txt"), "hud")
 	s.write(filepath.Join(s.root, "cstrike", "sound", "misc", "Two.wav"), "two")
 	s.write(filepath.Join(s.root, "cstrike", "models", "w_usp.mdl"), "usp")
@@ -276,10 +289,13 @@ func (s *HandlerSuite) corePackFixtures() {
 
 func (s *HandlerSuite) readPack(rec *httptest.ResponseRecorder) map[string]string {
 	s.T().Helper()
+
 	body := rec.Body.Bytes()
 	zr, err := zip.NewReader(bytes.NewReader(body), int64(len(body)))
 	s.Require().NoError(err)
+
 	out := map[string]string{}
+
 	for _, f := range zr.File {
 		s.Equal(zip.Store, f.Method)
 		rc, err := f.Open()
@@ -287,8 +303,10 @@ func (s *HandlerSuite) readPack(rec *httptest.ResponseRecorder) map[string]strin
 		data, err := io.ReadAll(rc)
 		s.Require().NoError(err)
 		s.Require().NoError(rc.Close())
+
 		out[f.Name] = string(data)
 	}
+
 	return out
 }
 
