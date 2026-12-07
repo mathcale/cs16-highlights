@@ -252,7 +252,10 @@ let projectsLoading: Promise<void> = Promise.resolve();
 export function refreshProjects(): Promise<void> {
   const run = async () => {
     try {
-      const projects = (await ClipService.Projects(state.demos.map((d) => d.path))) ?? [];
+      const known = await LibraryService.DemoPaths(state.dir).catch(() =>
+        state.demos.map((d) => d.path),
+      );
+      const projects = (await ClipService.Projects(known ?? [])) ?? [];
       set({ projects, projectsStatus: 'ready', projectsError: '' });
     } catch (err) {
       set({ projectsStatus: 'error', projectsError: message(err) });

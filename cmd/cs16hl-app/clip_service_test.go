@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"testing"
@@ -13,12 +14,14 @@ import (
 type ClipServiceSuite struct {
 	suite.Suite
 	svc *ClipService
+	dir string
 }
 
 func TestClipServiceSuite(t *testing.T) { suite.Run(t, new(ClipServiceSuite)) }
 
 func (s *ClipServiceSuite) SetupTest() {
-	s.svc = NewClipService(cliplist.New(cliplist.Config{Dir: s.T().TempDir()}))
+	s.dir = s.T().TempDir()
+	s.svc = NewClipService(cliplist.New(cliplist.Config{Dir: s.dir}))
 }
 
 func (s *ClipServiceSuite) TestRoundTrip() {
@@ -146,5 +149,48 @@ func (s *ClipServiceSuite) TestDeleteProject() {
 
 	s.Run("should reject an empty path", func() {
 		s.Require().Error(s.svc.DeleteProject(""))
+	})
+}
+
+func (s *ClipServiceSuite) TestLegacyFileOfAHiddenDemoIsReachable() {
+	demos := s.T().TempDir()
+	demo := filepath.Join(demos, "junk.dem")
+	s.Require().NoError(os.WriteFile(demo, []byte("x"), 0o600))
+	s.Require().NoError(s.svc.Save(demo, 0, ClipList{Clips: []ClipDTO{
+		{ID: "a", Start: 1, End: 11, Source: "manual", Transition: "none"},
+	}}))
+
+	files, err := filepath.Glob(filepath.Join(s.dir, "*.json"))
+	s.Require().NoError(err)
+	s.Require().Len(files, 1)
+
+	data, err := os.ReadFile(files[0])
+	s.Require().NoError(err)
+
+	var raw map[string]any
+	s.Require().NoError(json.Unmarshal(data, &raw))
+	delete(raw, "demo")
+
+	data, err = json.Marshal(raw)
+	s.Require().NoError(err)
+	s.Require().NoError(os.WriteFile(files[0], data, 0o600))
+
+	s.Run("should stay hidden when the demo is not among the known ones", func() {
+		got, listErr := s.svc.Projects(nil)
+
+		s.Require().NoError(listErr)
+		s.Empty(got)
+	})
+
+	s.Run("should appear when matched against every demo file of the folder", func() {
+		paths, pathsErr := (&LibraryService{}).DemoPaths(demos)
+		s.Require().NoError(pathsErr)
+
+		got, listErr := s.svc.Projects(paths)
+
+		s.Require().NoError(listErr)
+		s.Require().Len(got, 1)
+		s.Equal(demo, got[0].DemoPath)
+		s.Equal(1, got[0].Clips)
 	})
 }

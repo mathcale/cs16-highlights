@@ -21,6 +21,14 @@ export function DefaultDir(): $CancellablePromise<string> {
     return $Call.ByID(3239165362);
 }
 
+/**
+ * DemoPaths lists every .dem file of the folder, junk included. Saved work of a demo the New
+ * project list hides stays reachable by matching legacy clip files against these paths.
+ */
+export function DemoPaths(dir: string): $CancellablePromise<string[] | null> {
+    return $Call.ByID(1412708731, dir);
+}
+
 export function Scan(dir: string): $CancellablePromise<$models.DemoSummary[] | null> {
     return $Call.ByID(3812048987, dir);
 }

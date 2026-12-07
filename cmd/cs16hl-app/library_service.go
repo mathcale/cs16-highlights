@@ -3,6 +3,8 @@ package main
 import (
 	"context"
 	"os"
+	"path/filepath"
+	"strings"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 
@@ -92,6 +94,29 @@ func (s *LibraryService) Scan(dir string) ([]DemoSummary, error) {
 	}
 
 	return out, nil
+}
+
+// DemoPaths lists every .dem file of the folder, junk included. Saved work of a demo the New
+// project list hides stays reachable by matching legacy clip files against these paths.
+func (s *LibraryService) DemoPaths(dir string) ([]string, error) {
+	if dir == "" {
+		dir = s.DefaultDir()
+	}
+
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return nil, err
+	}
+
+	paths := make([]string, 0, len(entries))
+
+	for _, e := range entries {
+		if !e.IsDir() && strings.EqualFold(filepath.Ext(e.Name()), ".dem") {
+			paths = append(paths, filepath.Join(dir, e.Name()))
+		}
+	}
+
+	return paths, nil
 }
 
 func summarize(d domain.DemoFile) DemoSummary {

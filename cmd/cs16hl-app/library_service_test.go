@@ -131,3 +131,26 @@ func (s *LibraryServiceSuite) TestSummarizeCarriesTheServer() {
 	s.Equal("de_dust2", got.Map)
 	s.InDelta(90, got.DurationSeconds, 0.001)
 }
+
+func (s *LibraryServiceSuite) TestDemoPaths() {
+	dir := s.T().TempDir()
+
+	for _, name := range []string{"a.dem", "B.DEM", "notes.txt"} {
+		s.Require().NoError(os.WriteFile(filepath.Join(dir, name), nil, 0o600))
+	}
+
+	s.Require().NoError(os.Mkdir(filepath.Join(dir, "sub.dem"), 0o750))
+
+	s.Run("should list every demo file and nothing else", func() {
+		got, err := s.svc.DemoPaths(dir)
+
+		s.Require().NoError(err)
+		s.ElementsMatch([]string{filepath.Join(dir, "a.dem"), filepath.Join(dir, "B.DEM")}, got)
+	})
+
+	s.Run("should fail when the folder is missing", func() {
+		_, err := s.svc.DemoPaths(filepath.Join(dir, "gone"))
+
+		s.Require().Error(err)
+	})
+}
