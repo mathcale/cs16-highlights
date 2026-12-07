@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"syscall"
@@ -47,7 +48,11 @@ func (uc *RenderUseCase) Execute(ctx context.Context, in RenderInput) error {
 
 	outDir := filepath.Dir(job.Output.Path)
 	if err := os.MkdirAll(outDir, 0o750); err != nil {
-		return apperror.New(err, apperror.KindInternal, "render")
+		return apperror.New(err, apperror.KindInternal, "create the output folder "+outDir)
+	}
+
+	if err := checkWritable(outDir); err != nil {
+		return apperror.New(err, apperror.KindInvalid, "the output folder is not writable: "+outDir)
 	}
 
 	work, err := os.MkdirTemp("", WorkDirPrefix)
@@ -134,6 +139,29 @@ func (uc *RenderUseCase) captureAll(
 	}
 
 	return segments, nil
+}
+
+// checkWritable fails fast, before the capture, when the video could not be written. The probe
+// has a unique name and is removed at once, so no existing file is touched or left behind.
+func checkWritable(dir string) error {
+	probe, err := os.CreateTemp(dir, ".cs16hl-probe-")
+	if err != nil {
+		var pathErr *fs.PathError
+		if errors.As(err, &pathErr) {
+			return pathErr.Err
+		}
+
+		return err
+	}
+
+	name := probe.Name()
+	err = probe.Close()
+
+	if rmErr := os.Remove(name); err == nil {
+		err = rmErr
+	}
+
+	return err
 }
 
 func moveFile(src, dst string) error {

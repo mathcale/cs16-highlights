@@ -435,3 +435,25 @@ func (s *RenderSuite) TestGameVolume() {
 			func(r port.ComposeRequest) bool { return r.GameVolume == 1 }))
 	})
 }
+
+func (s *RenderSuite) TestUnwritableOutputFolder() {
+	out := filepath.Join(s.dir, "out")
+	s.Require().NoError(os.Mkdir(out, 0o500))
+	s.T().Cleanup(func() { _ = os.Chmod(out, 0o700) }) //nolint:gosec // a test directory
+
+	if f, err := os.CreateTemp(out, "probe"); err == nil {
+		_ = f.Close()
+
+		s.T().Skip("the directory permissions are not enforced (running as root)")
+	}
+
+	err := s.uc.Execute(context.Background(), RenderInput{Job: s.job})
+
+	s.Require().Error(err)
+	s.Equal(apperror.KindInvalid, apperror.KindOf(err))
+	s.Contains(err.Error(), "the output folder is not writable")
+	s.Contains(err.Error(), out)
+	s.NotContains(err.Error(), ".cs16hl-probe")
+	s.capturer.AssertNotCalled(s.T(), "Open", mock.Anything, mock.Anything)
+	s.Empty(s.leftovers())
+}
