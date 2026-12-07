@@ -116,7 +116,7 @@ export function RenderScreen() {
       </header>
 
       <main className="render-main" aria-labelledby="render-name">
-        <div className="render-box">
+        <div className="render-body">
           <h2 id="render-name" className="render-name">
             {name}
           </h2>
@@ -124,41 +124,42 @@ export function RenderScreen() {
           <p className="render-sub">
             {job.map} / {job.segments.length} {job.segments.length === 1 ? 'clip' : 'clips'}
           </p>
-          {running && (
-            <>
-              <Bar job={job} />
 
-              <div className="render-stats" role="status">
+          <Bar job={job} />
+
+          <div className="render-stats" role={job.state === 'failed' ? 'alert' : 'status'}>
+            {running && (
+              <>
                 <span className="render-state">{status(job)}</span>
                 <span className="render-percent">{percent}%</span>
 
                 <span className="render-eta">
                   {job.progress && !joining && !job.cancelling ? eta(job.progress.etaSeconds) : ''}
                 </span>
-              </div>
+              </>
+            )}
 
-              <div className="render-actions">
-                <button
-                  type="button"
-                  className="btn"
-                  disabled={job.cancelling || job.id === ''}
-                  onClick={cancelRender}
-                >
-                  Cancel render
-                </button>
-              </div>
-            </>
-          )}
+            {job.state === 'done' && <span className="render-state">Video ready</span>}
 
-          {job.state === 'done' && (
-            <>
-              <Bar job={job} />
+            {job.state === 'failed' && (
+              <span className="render-state render-fail-title">The render failed</span>
+            )}
+          </div>
 
-              <p className="render-state" role="status">
-                Video ready
-              </p>
+          <div className="render-actions">
+            {running && (
+              <button
+                type="button"
+                className="btn btn-wide"
+                disabled={job.cancelling || job.id === ''}
+                onClick={cancelRender}
+              >
+                Cancel render
+              </button>
+            )}
 
-              <div className="render-actions render-actions-big">
+            {job.state === 'done' && (
+              <>
                 <button
                   type="button"
                   className="btn btn-big btn-primary"
@@ -174,40 +175,11 @@ export function RenderScreen() {
                 <button type="button" className="btn btn-big" onClick={() => void goHome('demos')}>
                   New project
                 </button>
-              </div>
+              </>
+            )}
 
-              <p className="render-path">
-                <span className="selectable">{job.output}</span>
-
-                <button
-                  type="button"
-                  className="btn btn-quiet"
-                  onClick={() => openRenderFolder(job.output)}
-                >
-                  <Icon name="folder" />
-                  Show in folder
-                </button>
-              </p>
-
-              {notice && (
-                <p className="render-error" role="alert">
-                  {notice}
-                </p>
-              )}
-            </>
-          )}
-
-          {job.state === 'failed' && (
-            <>
-              <p className="render-fail-title" role="alert">
-                The render failed
-              </p>
-
-              <p className="render-error selectable">
-                {job.message || 'No details were reported.'}
-              </p>
-
-              <div className="render-actions render-actions-big">
+            {job.state === 'failed' && (
+              <>
                 <button
                   type="button"
                   className="btn btn-big btn-primary"
@@ -219,9 +191,40 @@ export function RenderScreen() {
                 <button type="button" className="btn btn-big" onClick={backToEditor}>
                   Back to editor
                 </button>
-              </div>
-            </>
-          )}
+              </>
+            )}
+          </div>
+
+          <div className="render-detail">
+            {job.state === 'done' && (
+              <>
+                <p className="render-path">
+                  <span className="selectable">{job.output}</span>
+
+                  <button
+                    type="button"
+                    className="btn btn-quiet"
+                    onClick={() => openRenderFolder(job.output)}
+                  >
+                    <Icon name="folder" />
+                    Show in folder
+                  </button>
+                </p>
+
+                {notice && (
+                  <p className="render-error" role="alert">
+                    {notice}
+                  </p>
+                )}
+              </>
+            )}
+
+            {job.state === 'failed' && (
+              <p className="render-error selectable">
+                {job.message || 'No details were reported.'}
+              </p>
+            )}
+          </div>
         </div>
       </main>
     </div>

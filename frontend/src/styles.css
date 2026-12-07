@@ -259,9 +259,17 @@ input[type='checkbox'] {
 }
 
 .btn-big {
-  height: 40px;
-  min-width: 150px;
+  height: 72px;
+  min-width: 0;
   padding: 0 24px;
+  font-size: 18px;
+}
+
+.btn-wide {
+  justify-self: start;
+  min-width: 220px;
+  height: 48px;
+  padding: 0 32px;
   font-size: 14px;
 }
 
@@ -882,7 +890,7 @@ select.field option {
 .kind {
   grid-row: 1 / 3;
   align-self: center;
-  width: 48px;
+  width: 60px;
   padding: 1px 4px;
   border: 1px solid #3f3f43;
   border-radius: var(--radius-sm);
@@ -1144,7 +1152,7 @@ select.field option {
 
 .timeline {
   display: flex;
-  flex: 0 0 min(var(--tl-h, clamp(252px, 34dvh, 340px)), calc(100dvh - var(--toolbar-h) - 230px));
+  flex: 0 0 min(var(--tl-h, clamp(252px, 34dvh, 290px)), calc(100dvh - var(--toolbar-h) - 230px));
   flex-direction: column;
   min-height: 0;
   background: var(--surface);
@@ -1186,13 +1194,22 @@ select.field option {
 
 .tl-inner {
   position: relative;
+  display: flex;
+  flex-direction: column;
   min-width: 100%;
+  min-height: 100%;
   touch-action: pan-x pan-y;
 }
 
 .tl-row {
   display: flex;
+  flex: none;
   border-bottom: 1px solid #000;
+}
+
+.tl-row-grow {
+  flex: 1 0 auto;
+  max-height: 100px;
 }
 
 .tl-ruler-row {
@@ -1366,6 +1383,8 @@ select.field option {
 
 .clipbar {
   position: absolute;
+  display: flex;
+  align-items: center;
   height: 18px;
   overflow: hidden;
   background: var(--clip);
@@ -1379,8 +1398,13 @@ select.field option {
   outline-offset: 1px;
 }
 
+.clipbar[data-fill='true'] {
+  height: auto;
+}
+
 .clipbar-label {
   display: block;
+  min-width: 0;
   padding: 0 10px;
   overflow: hidden;
   line-height: 18px;
@@ -1462,7 +1486,7 @@ select.field option {
   justify-content: center;
   height: 38px;
   min-width: 3px;
-  padding: 0 8px;
+  padding: 0 14px;
   overflow: hidden;
   background: var(--clip);
   border: 0;
@@ -1554,38 +1578,39 @@ select.field option {
 }
 
 .render-main {
-  display: grid;
+  display: flex;
   flex: 1;
-  place-items: center;
-  padding: 24px;
+  flex-direction: column;
+  min-height: 0;
+  padding: clamp(24px, 5vw, 64px);
   overflow: auto;
 }
 
-.render-box {
+.render-body {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  width: min(680px, 100%);
-  padding: 20px;
-  background: var(--surface);
-  border: 1px solid #000;
-  border-radius: var(--radius);
+  gap: 16px;
+  width: min(1040px, 100%);
+  margin: auto;
 }
 
 .render-name {
-  font-size: 16px;
+  font-size: clamp(22px, 2.6vw, 32px);
+  line-height: 1.2;
   overflow-wrap: anywhere;
 }
 
 .render-sub {
-  margin-top: -8px;
+  margin-top: -10px;
   color: var(--ink-3);
+  font-size: 14px;
 }
 
 .rbar {
   display: flex;
   gap: 2px;
-  height: 20px;
+  height: 28px;
+  margin-top: 8px;
 }
 
 .rbar-seg {
@@ -1602,9 +1627,9 @@ select.field option {
   inset: 0;
   padding-left: 5px;
   color: #fff;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 500;
-  line-height: 20px;
+  line-height: 28px;
   overflow: hidden;
 }
 
@@ -1623,7 +1648,9 @@ select.field option {
 .render-stats {
   display: flex;
   align-items: baseline;
-  gap: 12px;
+  gap: 16px;
+  min-height: 28px;
+  font-size: 16px;
 }
 
 .render-percent {
@@ -1633,16 +1660,23 @@ select.field option {
 .render-eta {
   margin-left: auto;
   color: var(--ink-3);
+  font-size: 14px;
 }
 
 .render-actions {
-  display: flex;
-  gap: 8px;
+  display: grid;
+  grid-template-columns: 1.4fr 1fr 1fr;
+  align-items: start;
+  gap: 12px;
+  min-height: 72px;
+  margin-top: 16px;
 }
 
-.render-actions-big {
-  flex-wrap: wrap;
-  gap: 10px;
+.render-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 64px;
   margin-top: 8px;
 }
 
@@ -1652,18 +1686,18 @@ select.field option {
   align-items: center;
   gap: 4px 12px;
   color: var(--ink-3);
-  font-size: 11px;
+  font-size: 12px;
   overflow-wrap: anywhere;
 }
 
 .render-fail-title {
   color: var(--danger);
-  font-size: 13px;
   font-weight: 600;
 }
 
 .render-error {
   color: var(--danger);
+  font-size: 13px;
   overflow-wrap: anywhere;
 }
 

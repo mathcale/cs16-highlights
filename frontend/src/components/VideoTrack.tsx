@@ -15,7 +15,7 @@ const PAD = 8;
 const MAX_PPS = 48;
 const MIN_PPS = 3;
 const DRAG_PX = 4;
-const LABEL_MIN_PX = 56;
+const LABEL_MIN_PX = 72;
 
 type Drag = { id: string; dx: number; target: number };
 

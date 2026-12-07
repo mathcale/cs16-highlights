@@ -364,7 +364,11 @@ export function Timeline({ match }: { match: MatchResult }) {
           </div>
 
           {rows.map((r) => (
-            <div key={r.key} className="tl-row" style={{ height: r.height }}>
+            <div
+              key={r.key}
+              className={r.key === 'clips' ? 'tl-row tl-row-grow' : 'tl-row'}
+              style={r.key === 'clips' ? { minHeight: r.height } : { height: r.height }}
+            >
               <div className="tl-label" onPointerDown={(e) => e.stopPropagation()}>
                 {r.label}
               </div>
@@ -454,8 +458,14 @@ export function Timeline({ match }: { match: MatchResult }) {
                         key={c.id}
                         className="clipbar"
                         data-selected={c.id === selectedClipId}
+                        data-fill={clipRows === 1}
                         data-tip={`${c.label} (${clock(c.start)} to ${clock(c.end)})`}
-                        style={{ left: c.start * scale, width: w, top: itemTop(c.lane) }}
+                        style={{
+                          left: c.start * scale,
+                          width: w,
+                          top: itemTop(c.lane),
+                          bottom: clipRows === 1 ? itemTop(0) : undefined,
+                        }}
                         onPointerDown={(e) => e.stopPropagation()}
                         onClick={(e) => {
                           if (!(e.target as HTMLElement).classList.contains('handle')) {
