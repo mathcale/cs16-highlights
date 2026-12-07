@@ -135,6 +135,8 @@ class PreviewEngine {
   }
 
   private async boot(files: BootFiles) {
+    blockEngineKeys();
+
     const xash = new PatchedXash({
       canvas: this.canvas,
       arguments: [...ENGINE_ARGS],
@@ -387,6 +389,41 @@ class PreviewEngine {
     debugLog('engine:', text);
   }
 }
+
+const KEY_EVENTS = new Set(['keydown', 'keyup', 'keypress']);
+let keysBlocked = false;
+
+// SDL registers keydown, keyup and keypress listeners on window through emscripten, whose key
+// handler calls preventDefault on every key the engine reports as handled. Those listeners run
+// before the app's own, so Space, Tab, Escape and the arrows all went dead once the engine had
+// loaded. The engine is driven only through Cmd_ExecuteString and never needs keys, so its key
+// listeners are not registered at all. Only listeners made by the emscripten runtime are
+// dropped (they run through JSEvents); the app's own and React's are passed on untouched.
+function blockEngineKeys() {
+  if (keysBlocked) {
+    return;
+  }
+
+  keysBlocked = true;
+  const original = window.addEventListener.bind(window);
+
+  window.addEventListener = ((
+    type: string,
+    listener: EventListenerOrEventListenerObject,
+    options?: boolean | AddEventListenerOptions,
+  ) => {
+    if (KEY_EVENTS.has(type) && typeof listener === 'function' && isEmscripten(listener)) {
+      debugLog('engine key listener blocked', type);
+
+      return;
+    }
+
+    original(type, listener, options);
+  }) as typeof window.addEventListener;
+}
+
+const isEmscripten = (listener: (...args: never[]) => unknown) =>
+  Function.prototype.toString.call(listener).includes('JSEvents');
 
 function installExtra(fs: EngineFs, files: BootFiles) {
   const known = new Set<string>();
