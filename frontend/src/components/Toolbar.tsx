@@ -2,18 +2,7 @@ import type { MatchResult } from '../../bindings/github.com/mathcale/cs16-highli
 
 import { Icon } from './Icon';
 
-import { clock } from '../format';
-import {
-  PRESETS,
-  fileName,
-  goHome,
-  setMatch,
-  setPlayer,
-  setPreset,
-  startRender,
-  totalSeconds,
-  useStore,
-} from '../store';
+import { fileName, goHome, useStore } from '../store';
 
 const STATUS_TEXT = {
   idle: '',
@@ -38,15 +27,9 @@ export function ToolbarShell({ children }: { children?: React.ReactNode }) {
   );
 }
 
-export function Toolbar({ matches, match }: { matches: MatchResult[]; match: MatchResult }) {
-  const matchIndex = useStore((s) => s.matchIndex);
-  const player = useStore((s) => s.player);
-  const preset = useStore((s) => s.preset);
+export function Toolbar({ match }: { match: MatchResult }) {
   const status = useStore((s) => s.saveStatus);
-  const clips = useStore((s) => s.clips);
-  const starting = useStore((s) => s.render.starting);
   const server = useStore((s) => s.demos.find((d) => d.path === s.selectedPath)?.server ?? '');
-  const total = totalSeconds(clips);
 
   return (
     <header className="toolbar">
@@ -63,68 +46,6 @@ export function Toolbar({ matches, match }: { matches: MatchResult[]; match: Mat
       <span className={`save save-${status}`} role="status">
         {STATUS_TEXT[status]}
       </span>
-
-      <span className="spacer" />
-
-      {matches.length > 1 && (
-        <label className="tb-field">
-          <span>Match</span>
-
-          <select
-            className="field"
-            value={matchIndex}
-            onChange={(e) => void setMatch(Number(e.target.value))}
-          >
-            {matches.map((m, i) => (
-              <option key={m.index} value={i}>
-                {m.map}
-              </option>
-            ))}
-          </select>
-        </label>
-      )}
-
-      <label className="tb-field">
-        <span>Player</span>
-
-        <select
-          className="field"
-          value={player === '' ? String(match.player.slot) : player}
-          onChange={(e) => void setPlayer(e.target.value)}
-        >
-          {(match.players ?? []).map((p) => (
-            <option key={p.slot} value={String(p.slot)}>
-              {p.name}
-            </option>
-          ))}
-        </select>
-      </label>
-
-      <label className="tb-field">
-        <span>Output</span>
-
-        <select className="field" value={preset} onChange={(e) => setPreset(e.target.value)}>
-          {PRESETS.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.label}
-            </option>
-          ))}
-        </select>
-      </label>
-
-      <button
-        type="button"
-        className="btn btn-primary"
-        disabled={clips.length === 0 || starting}
-        data-tip={
-          clips.length === 0
-            ? 'Add at least one clip to render'
-            : `Render ${clips.length} ${clips.length === 1 ? 'clip' : 'clips'}, ${clock(total)}`
-        }
-        onClick={() => void startRender()}
-      >
-        Render
-      </button>
     </header>
   );
 }

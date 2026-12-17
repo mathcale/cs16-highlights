@@ -288,7 +288,7 @@ export function Timeline({ match }: { match: MatchResult }) {
 
   return (
     <section className="timeline" aria-label="Timeline">
-      <header className="panel-head tl-head">
+      <header className="tl-head">
         <button
           type="button"
           className="btn"

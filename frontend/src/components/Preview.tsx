@@ -19,6 +19,12 @@ const POLL_MS = 100;
 const RESIZE_DEBOUNCE_MS = 150;
 const KEY_SEEK_SECONDS = 5;
 
+function fill(ratio: number): React.CSSProperties {
+  return {
+    '--fill': `${Math.round(Math.min(1, Math.max(0, ratio)) * 100)}%`,
+  } as React.CSSProperties;
+}
+
 export function Preview({ duration }: { duration: number }) {
   const path = useStore((s) => s.selectedPath);
   const seek = useStore((s) => s.seek);
@@ -279,7 +285,7 @@ export function Preview({ duration }: { duration: number }) {
       <div className="transport">
         <button
           type="button"
-          className="btn btn-icon"
+          className="btn btn-icon btn-play"
           aria-label={playing ? 'Pause' : 'Play'}
           data-tip={playing ? 'Pause (Space)' : 'Play (Space)'}
           disabled={!ready}
@@ -298,6 +304,7 @@ export function Preview({ duration }: { duration: number }) {
           data-transport=""
           aria-label="Seek"
           disabled={!ready}
+          style={fill(Math.min(shown, length) / Math.max(length, 0.1))}
           min={0}
           max={Math.max(length, 0.1)}
           step={0.1}
@@ -323,6 +330,7 @@ export function Preview({ duration }: { duration: number }) {
             type="range"
             className="range"
             aria-label="Volume"
+            style={fill(volume)}
             min={0}
             max={1}
             step={0.01}

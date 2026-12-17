@@ -139,7 +139,7 @@ export function RenderScreen() {
               </>
             )}
 
-            {job.state === 'done' && <span className="render-state">Video ready</span>}
+            {job.state === 'done' && <span className="render-state render-done">Video ready</span>}
 
             {job.state === 'failed' && (
               <span className="render-state render-fail-title">The render failed</span>

@@ -127,7 +127,7 @@ function ProjectsPane({ query }: { query: string }) {
       {
         key: 'edited',
         label: 'Last edited',
-        width: '9rem',
+        width: '10.5rem',
         numeric: true,
         sort: (r) => r.project.savedAt,
         cell: (r) => (r.project.savedAt > 0 ? date(r.project.savedAt) : '-'),
@@ -290,7 +290,7 @@ function DemosPane({ query }: { query: string }) {
       {
         key: 'modified',
         label: 'Modified',
-        width: '8.5rem',
+        width: '10.5rem',
         numeric: true,
         sort: (r) => r.demo.modTime,
         cell: (r) => date(r.demo.modTime),

@@ -3,9 +3,12 @@ import { useEffect, useMemo, useRef } from 'react';
 import type { MatchResult } from '../../bindings/github.com/mathcale/cs16-highlights/cmd/cs16hl-app/models';
 
 import { Icon } from './Icon';
+import { RenderBox } from './RenderBox';
 
-import { clock, kindLabel, length } from '../format';
+import { clock, kindLabel, kindTier, length } from '../format';
 import { highlightClipId, requestSeek, selectHighlight, toggleHighlight, useStore } from '../store';
+
+const PIPS_MAX = 5;
 
 export function HighlightList({ match }: { match: MatchResult }) {
   const clips = useStore((s) => s.clips);
@@ -24,7 +27,10 @@ export function HighlightList({ match }: { match: MatchResult }) {
     <section className="panel highlights" aria-label="Highlights">
       <header className="panel-head">
         <h2 className="panel-title">Highlights</h2>
-        <span className="panel-meta">{highlights.length}</span>
+
+        <span className="panel-meta">
+          {highlights.length} in {match.map}
+        </span>
       </header>
 
       {highlights.length === 0 ? (
@@ -60,18 +66,33 @@ export function HighlightList({ match }: { match: MatchResult }) {
                     requestSeek(h.start);
                   }}
                 >
-                  <span className="kind">{kindLabel(h.kind)}</span>
+                  <span className="kind" data-tier={kindTier(h.kind)}>
+                    {kindLabel(h.kind)}
+                  </span>
+
                   <span className="hl-title">{h.title}</span>
 
                   <span className="hl-sub">
-                    Round {h.round}, {clock(h.start)}, {length(span)}
+                    R{h.round} &middot; {clock(h.start)} &middot; {length(span)}
                   </span>
+
+                  <span className="pips" aria-label={`${h.kills} kills`}>
+                    {Array.from({ length: Math.min(h.kills, PIPS_MAX) }, (_, i) => (
+                      <i key={i} />
+                    ))}
+
+                    {h.kills > PIPS_MAX && <b>+{h.kills - PIPS_MAX}</b>}
+                  </span>
+
+                  {h.score > 0 && <span className="score">{Math.round(h.score)}</span>}
                 </button>
               </li>
             );
           })}
         </ul>
       )}
+
+      <RenderBox />
     </section>
   );
 }

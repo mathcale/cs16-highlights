@@ -5,9 +5,9 @@ import { Icon } from './Icon';
 import { Inspector } from './Inspector';
 import { Preview } from './Preview';
 import { Timeline } from './Timeline';
+import { StageHead } from './StageHead';
 import { Toolbar, ToolbarShell } from './Toolbar';
 
-import { clock } from '../format';
 import {
   dismissNotice,
   getState,
@@ -129,7 +129,7 @@ export function Editor() {
       style={height === null ? undefined : ({ '--tl-h': `${height}px` } as React.CSSProperties)}
       {...(starting ? { inert: '' } : {})}
     >
-      <Toolbar matches={matches} match={match} />
+      <Toolbar match={match} />
       <Shortcuts />
 
       {warnings.length > 0 && (
@@ -151,23 +151,14 @@ export function Editor() {
       )}
 
       <div className="editor-top">
-        <HighlightList match={match} />
+        <Inspector match={match} />
 
         <section className="panel viewer-panel" aria-label="Viewer">
-          <header className="panel-head">
-            <h2 className="panel-title">Viewer</h2>
-
-            <span className="panel-meta">
-              {clock(match.durationSeconds)}, {(match.rounds ?? []).length} rounds,{' '}
-              {(match.kills ?? []).length} kills
-              {!match.roundBased && ', not round based'}
-            </span>
-          </header>
-
+          <StageHead matches={matches} match={match} />
           <Preview duration={match.durationSeconds} />
         </section>
 
-        <Inspector match={match} />
+        <HighlightList match={match} />
       </div>
 
       <div
@@ -175,7 +166,6 @@ export function Editor() {
         role="separator"
         aria-orientation="horizontal"
         aria-label="Resize the timeline"
-
         tabIndex={0}
         onPointerDown={startResize}
         onKeyDown={(e) => {

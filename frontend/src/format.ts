@@ -69,6 +69,21 @@ const KIND_LABELS: Record<string, string> = {
   round_winning_kill: 'WIN',
 };
 
+const KIND_TIERS: Record<string, string> = {
+  ace: 'top',
+  penta_kill: 'top',
+  quad_kill: 'top',
+  clutch: 'cool',
+  triple_kill: 'mid',
+  awp_multi: 'mid',
+  headshot_streak: 'hs',
+  knife_kill: 'low',
+};
+
+export function kindTier(kind: string): string {
+  return KIND_TIERS[kind] ?? 'plain';
+}
+
 export function kindLabel(kind: string): string {
   return (
     KIND_LABELS[kind] ??
