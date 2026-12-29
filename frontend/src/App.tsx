@@ -1,8 +1,8 @@
 import { useEffect } from 'react';
 
 import { Editor } from './screens/editor';
-import { Home } from './components/Home';
 import { Tooltips } from './components/Tooltips';
+import { HomeScreen } from './screens/home/HomeScreen';
 import { RenderScreen } from './components/RenderScreen';
 
 import { init, useStore } from './store';
@@ -28,7 +28,7 @@ export function App() {
 
   return (
     <div className="app" data-view={view}>
-      {view === 'home' && <Home />}
+      {view === 'home' && <HomeScreen />}
       {view === 'editor' && <Editor />}
       {view === 'render' && <RenderScreen />}
 
