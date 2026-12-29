@@ -56,7 +56,21 @@ choose the transition and see how it looks, with your own clips if you like.
 
 ## Install
 
-There are no published packages yet, so you build it yourself.
+Download the package for your system from the
+[latest release](https://github.com/mathcale/cs16-highlights/releases/latest), for 64-bit Intel and
+AMD computers:
+
+| System | File | Install with |
+|---|---|---|
+| Debian 13, Ubuntu 24.04 or newer | `.deb` | `sudo apt install ./cs16hl-app-*.deb` |
+| Fedora | `.rpm` | `sudo dnf install ./cs16hl-app-*.rpm` |
+| Arch | `.pkg.tar.zst` | `sudo pacman -U cs16hl-app-*.pkg.tar.zst` |
+| Other | `.tar.gz` | Unpack it and run `cs16hl-app` |
+
+You also need Counter-Strike 1.6 installed through Steam, and Chromium or Google Chrome to export
+videos. The command line tool, `cs16hl`, is only in the `.tar.gz`.
+
+## Build from source
 
 ### Dependencies
 
@@ -106,7 +120,7 @@ These environment variables are only needed when something is not in the usual p
 
 ## Command line
 
-Run `make app-build` first: `cs16hl` embeds the frontend files it produces and needs them to render.
+To build it, run `make app-build` first: `cs16hl` embeds the frontend files it produces and needs them to render.
 
 ```bash
 make build
@@ -205,9 +219,8 @@ git push origin v0.1.0
 This runs the same checks, builds the deb, rpm and Arch packages and a tar.gz with both programs, and
 puts them in a **draft** release for you to review and publish.
 
-Before you publish one, know that the packages contain the game engine. Its license, GPL-3.0, asks
-whoever distributes it to offer the matching source, and its authors have
-[not published that yet](https://github.com/kreedzcom/xash-cs-demo/blob/main/engine/BUILD.md).
+The packages contain the game engine. Its license, GPL-3.0, asks whoever distributes it to offer the
+matching source, and its authors have [not published that yet](https://github.com/kreedzcom/xash-cs-demo/blob/main/engine/BUILD.md).
 
 ## Limitations
 
@@ -232,7 +245,6 @@ whoever distributes it to offer the matching source, and its authors have
 
 Other ideas, not promised:
 
-- Published packages, once the source of the game engine is available.
 - More export formats, such as vertical video for phones.
 - Automated tests for the interface, which today only has its types and build checked.
 - Testing on other Linux distributions.
