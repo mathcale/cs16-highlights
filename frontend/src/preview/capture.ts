@@ -52,7 +52,7 @@ const SEEK_BEHIND_S = 1;
 const SEEK_AHEAD_S = 2;
 const SEEK_EXACT_S = 0.5;
 
-// Two clips of 2.5 s at 480x270 and 20 fps are about 52 MB of pixels.
+// Two clips of 2.5 s at 960x540 and 20 fps are about 207 MB of pixels, and only one pair is kept.
 export function captureKey(path: string, clip: Range, next: Range, maxOverlap: number): string {
   const { from } = windowA(clip, maxOverlap);
   const { to } = windowB(next, maxOverlap);

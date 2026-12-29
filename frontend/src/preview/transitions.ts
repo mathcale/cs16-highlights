@@ -4,8 +4,8 @@
 // ffmpeg's progress goes from 1 (only the outgoing clip A) to 0 (only the incoming clip B).
 // Float32 arithmetic is mimicked with Math.fround where a rounding difference would show.
 
-export const FRAME_W = 480;
-export const FRAME_H = 270;
+export const FRAME_W = 960;
+export const FRAME_H = 540;
 export const FPS = 20;
 export const LEAD_SECONDS = 1;
 
