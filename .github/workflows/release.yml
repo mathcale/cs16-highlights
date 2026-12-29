@@ -54,11 +54,15 @@ jobs:
           make build
           ./scripts/bundle.sh
 
+      # Anyone signed in to GitHub can download an artifact of a public repository, so this one only
+      # carries the packages to the next job, which deletes it.
       - uses: actions/upload-artifact@v7
+        if: github.ref_type == 'tag'
         with:
           name: packages
           path: dist/
           if-no-files-found: error
+          retention-days: 1
 
   release:
     if: github.ref_type == 'tag'
@@ -67,6 +71,7 @@ jobs:
     timeout-minutes: 5
     permissions:
       contents: write
+      actions: write
     steps:
       - uses: actions/download-artifact@v8
         with:
@@ -81,3 +86,12 @@ jobs:
           flags=(--draft --verify-tag --generate-notes)
           [[ "$TAG" == *-* ]] && flags+=(--prerelease)
           gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --title "$TAG" "${flags[@]}"
+
+      - name: Delete the artifact
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts" \
+            --jq '.artifacts[] | select(.name == "packages") | .id' |
+            xargs -I{} gh api -X DELETE "repos/$GITHUB_REPOSITORY/actions/artifacts/{}"
