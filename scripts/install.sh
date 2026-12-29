@@ -43,3 +43,12 @@ fi
 if command -v update-desktop-database >/dev/null; then
   update-desktop-database -q "$prefix/share/applications" || true
 fi
+
+# An icon cache that is older than its folder is ignored, so a new icon is found either way.
+theme="$prefix/share/icons/hicolor"
+if [ -f "$theme/icon-theme.cache" ]; then
+  touch "$theme"
+  if command -v gtk-update-icon-cache >/dev/null; then
+    gtk-update-icon-cache --quiet --force --ignore-theme-index "$theme" || true
+  fi
+fi
