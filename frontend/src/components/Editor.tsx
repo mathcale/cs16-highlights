@@ -127,7 +127,7 @@ export function Editor() {
     <div
       className="editor"
       style={height === null ? undefined : ({ '--tl-h': `${height}px` } as React.CSSProperties)}
-      {...(starting ? { inert: '' } : {})}
+      inert={starting}
     >
       <Toolbar match={match} />
       <Shortcuts />

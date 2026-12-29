@@ -94,8 +94,47 @@ export function kindLabel(kind: string): string {
   );
 }
 
+const WEAPON_NAMES: Record<string, string> = {
+  ak47: 'AK-47',
+  aug: 'AUG',
+  awp: 'AWP',
+  c4: 'C4',
+  deagle: 'Deagle',
+  elite: 'Dual Elites',
+  famas: 'FAMAS',
+  fiveseven: 'Five-SeveN',
+  flashbang: 'Flashbang',
+  g3sg1: 'G3SG1',
+  galil: 'Galil',
+  glock18: 'Glock-18',
+  grenade: 'HE grenade',
+  hegrenade: 'HE grenade',
+  knife: 'Knife',
+  m249: 'M249',
+  m3: 'M3',
+  m4a1: 'M4A1',
+  mac10: 'MAC-10',
+  mp5navy: 'MP5',
+  p228: 'P228',
+  p90: 'P90',
+  scout: 'Scout',
+  sg550: 'SG 550',
+  sg552: 'SG 552',
+  shield: 'Shield',
+  smokegrenade: 'Smoke grenade',
+  tmp: 'TMP',
+  ump45: 'UMP45',
+  usp: 'USP',
+  xm1014: 'XM1014',
+};
+
 export function weaponName(weapon: string): string {
-  return weapon.replace(/^weapon_/, '');
+  const key = weapon
+    .trim()
+    .toLowerCase()
+    .replace(/^weapon_/, '');
+
+  return WEAPON_NAMES[key] ?? weapon;
 }
 
 export function clockFine(seconds: number): string {
