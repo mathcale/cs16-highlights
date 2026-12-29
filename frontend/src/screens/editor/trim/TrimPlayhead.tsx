@@ -21,6 +21,7 @@ export function TrimPlayhead({ from, to, area, slider }: PlayheadProps) {
   const cursor = useStore((s) => s.cursor);
   const at = (cursor - from) / (to - from);
   const inside = at >= 0 && at <= 1;
+  const pinned = Math.min(1, Math.max(0, at)) * 100;
 
   useEffect(() => {
     area.current?.querySelectorAll<HTMLElement>('[data-seconds]').forEach((label) => {
@@ -34,17 +35,24 @@ export function TrimPlayhead({ from, to, area, slider }: PlayheadProps) {
   return (
     <Box
       data-testid="trim-playhead"
-      style={{ transform: `translateX(${Math.min(1, Math.max(0, at)) * 100}%)` }}
-      sx={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 3 }}
+      style={{ transform: `translateX(${pinned}%)` }}
+      sx={{
+        position: 'absolute',
+        inset: 0,
+        containerType: 'inline-size',
+        pointerEvents: 'none',
+        zIndex: 3,
+      }}
     >
       <Box
         component="span"
         data-testid="playhead-time"
+        // Centred on the line, but never past either end of the strip.
+        style={{ transform: `translateX(clamp(${-pinned}cqw, -50%, ${100 - pinned}cqw - 100%))` }}
         sx={{
           position: 'absolute',
           top: 0,
           left: 0,
-          transform: 'translateX(-50%)',
           px: 0.5,
           borderRadius: '2px',
           fontSize: '0.75rem',

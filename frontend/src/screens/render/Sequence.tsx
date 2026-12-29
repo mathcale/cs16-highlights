@@ -5,6 +5,7 @@ import Typography from '@mui/material/Typography';
 
 import type { KillDTO } from '../../../bindings/github.com/mathcale/cs16-highlights/cmd/cs16hl-app/models';
 
+import { transitionMark } from '../../ui/transitions';
 import { collisionOffsets, killsIn } from '../../ui/kills';
 import { Disc, KillMark } from '../../ui/marks';
 import { percent } from '../../ui/scale';
@@ -13,7 +14,6 @@ import { length } from '../../format';
 import type { Clip, RenderJob } from '../../store';
 import { sunken } from '../../theme';
 import type { ClipProgress, ClipState } from './progress';
-import { transitionMark } from './transitions';
 
 // Above this many clips the blocks get shorter so that the rows still fit the window.
 const COMPACT_OVER = 8;

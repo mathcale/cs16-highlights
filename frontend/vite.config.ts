@@ -101,6 +101,8 @@ function xashEngine(): Plugin {
 }
 
 export default defineConfig({
+  // The webview is WebKitGTK 2.54, which matches Safari 26.
+  build: { target: 'safari26' },
   optimizeDeps: { exclude: ['xash-cs-demo'] },
   server: {
     host: '127.0.0.1',

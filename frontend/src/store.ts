@@ -45,7 +45,6 @@ const SAVE_DELAY_MS = 600;
 const VIEW_SAVE_DELAY_MS = 400;
 
 export type View = 'home' | 'editor' | 'render';
-export type HomeTab = 'projects' | 'demos';
 
 export type AnalysisState =
   | { status: 'idle' }
@@ -75,7 +74,6 @@ export type RenderUi = { starting: boolean; notice: string };
 
 type State = {
   view: View;
-  homeTab: HomeTab;
   dir: string;
   demos: DemoSummary[];
   scanning: boolean;
@@ -140,7 +138,6 @@ function loadView(path: string): SavedView {
 
 let state: State = {
   view: 'home',
-  homeTab: 'projects',
   dir: '',
   demos: [],
   scanning: false,
@@ -230,10 +227,6 @@ export async function init() {
   const dir = await LibraryService.DefaultDir();
   set({ dir });
   await scan(dir);
-
-  if (state.view === 'home' && state.projectsStatus === 'ready' && state.projects.length === 0) {
-    set({ homeTab: 'demos' });
-  }
 }
 
 export async function scan(dir: string = state.dir) {
@@ -301,7 +294,6 @@ export async function chooseDemo() {
   }
 }
 
-export const setHomeTab = (homeTab: HomeTab) => set({ homeTab });
 export const setPreset = (preset: string) => set({ preset });
 export const setSeeking = (seeking: boolean) => set({ seeking, seekProgress: 0 });
 export const setSeekProgress = (seekProgress: number) => set({ seekProgress });
@@ -475,10 +467,10 @@ export async function reloadClips() {
   }
 }
 
-export async function goHome(tab: HomeTab = 'projects') {
+export async function goHome() {
   await flushSave();
   writeView();
-  resetProject({ view: 'home', homeTab: tab, job: null, render: { starting: false, notice: '' } });
+  resetProject({ view: 'home', job: null, render: { starting: false, notice: '' } });
   void refreshProjects();
 }
 
@@ -542,7 +534,7 @@ function changeClips(clips: Clip[]) {
   saveTimer = setTimeout(() => void flushSave(), SAVE_DELAY_MS);
 }
 
-export async function flushSave() {
+async function flushSave() {
   clearTimeout(saveTimer);
   const job = pending;
   pending = null;
@@ -702,7 +694,7 @@ export function totalSeconds(clips: Clip[]): number {
   }, 0);
 }
 
-export function currentMap(): string {
+function currentMap(): string {
   const a = state.analysis;
   if (a.status !== 'ready') {
     return '';

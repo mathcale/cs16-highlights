@@ -5,7 +5,7 @@ import KeyboardDoubleArrowLeft from '@mui/icons-material/KeyboardDoubleArrowLeft
 import VerticalSplit from '@mui/icons-material/VerticalSplit';
 import ZoomIn from '@mui/icons-material/ZoomIn';
 
-import { TRANSITIONS } from '../../store';
+import { TRANSITIONS } from '../store';
 
 const ICONS: Record<string, typeof ContentCut> = {
   none: ContentCut,
@@ -16,6 +16,7 @@ const ICONS: Record<string, typeof ContentCut> = {
   dissolve: Grain,
 };
 
+/** The name and icon of a cut: a transition by its name, none as a plain cut. */
 export function transitionMark(id: string): { label: string; Icon: typeof ContentCut } {
   const label = id === 'none' ? 'Cut' : (TRANSITIONS.find((t) => t.id === id)?.label ?? id);
 

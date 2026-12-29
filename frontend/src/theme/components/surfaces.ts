@@ -26,18 +26,4 @@ export const surfaces: Components<Theme> = {
       tooltip: { background: olive.ink, color: ink.primary, fontSize: '0.75rem' },
     },
   },
-  MuiTabs: {
-    styleOverrides: { root: { minHeight: 32 }, indicator: { height: 2 } },
-  },
-  MuiTab: {
-    styleOverrides: {
-      root: {
-        textTransform: 'none',
-        minHeight: 32,
-        padding: '4px 14px',
-        fontSize: '0.8125rem',
-        color: ink.secondary,
-      },
-    },
-  },
 };

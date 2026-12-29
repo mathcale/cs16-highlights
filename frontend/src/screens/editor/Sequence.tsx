@@ -9,6 +9,7 @@ import type {
   MatchResult,
 } from '../../../bindings/github.com/mathcale/cs16-highlights/cmd/cs16hl-app/models';
 
+import { transitionMark } from '../../ui/transitions';
 import { collisionOffsets, killsIn } from '../../ui/kills';
 import { Disc, KillMark } from '../../ui/marks';
 import { percent } from '../../ui/scale';
@@ -25,7 +26,6 @@ import {
 } from '../../store';
 import type { Clip } from '../../store';
 import { followPointer } from './drag';
-import { cutName, transitionIcon } from './transitionIcons';
 
 /** Above this many clips the cuts shrink to their icon. */
 const MANY = 8;
@@ -175,8 +175,7 @@ function Cut({
   on: boolean;
   small: boolean;
 }) {
-  const Icon = transitionIcon(clip.transition);
-  const name = cutName(clip.transition);
+  const { label: name, Icon } = transitionMark(clip.transition);
   const detail = clip.transition === 'none' ? name : `${name}, ${length(clip.transitionDuration)}`;
 
   return (

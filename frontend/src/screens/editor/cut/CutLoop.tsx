@@ -16,6 +16,7 @@ import {
 } from '../../../preview/transitions';
 import type { EdgeFrames } from '../../../preview/capture';
 
+import { transitionMark } from '../../../ui/transitions';
 import { setLoop, usePlayback } from '../viewer/playback';
 import { nearest } from './frames';
 import { reducedMotion } from './Thumb';
@@ -23,7 +24,6 @@ import { useEdges } from './useEdges';
 
 import { raised } from '../../../theme';
 import type { Clip } from '../../../store';
-import { cutName } from '../transitionIcons';
 
 function posterStep(steps: Step[]): Step | undefined {
   const run = steps.filter((s) => s.part === 'x');
@@ -102,7 +102,7 @@ function Loop({ edges, clip, number }: { edges: EdgeFrames; clip: Clip; number: 
         ref={ref}
         data-testid="cut-preview"
         role="img"
-        aria-label={`${cutName(kind)} between clip ${number} and clip ${number + 1}`}
+        aria-label={`${transitionMark(kind).label} between clip ${number} and clip ${number + 1}`}
         width={FRAME_W}
         height={FRAME_H}
         sx={{ display: 'block', width: '100%', height: '100%' }}

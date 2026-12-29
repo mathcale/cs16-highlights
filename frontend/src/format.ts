@@ -54,46 +54,6 @@ export function date(unixSeconds: number): string {
   return fmt.format(d);
 }
 
-const KIND_LABELS: Record<string, string> = {
-  ace: 'ACE',
-  penta_kill: '5K',
-  quad_kill: '4K',
-  triple_kill: '3K',
-  double_kill: '2K',
-  clutch: 'CLUTCH',
-  headshot_streak: 'HS',
-  knife_kill: 'KNIFE',
-  grenade_kill: 'NADE',
-  awp_multi: 'AWP',
-  opening_kill: 'OPEN',
-  round_winning_kill: 'WIN',
-};
-
-const KIND_TIERS: Record<string, string> = {
-  ace: 'top',
-  penta_kill: 'top',
-  quad_kill: 'top',
-  clutch: 'cool',
-  triple_kill: 'mid',
-  awp_multi: 'mid',
-  headshot_streak: 'hs',
-  knife_kill: 'low',
-};
-
-export function kindTier(kind: string): string {
-  return KIND_TIERS[kind] ?? 'plain';
-}
-
-export function kindLabel(kind: string): string {
-  return (
-    KIND_LABELS[kind] ??
-    kind
-      .replace(/_kill$/, '')
-      .slice(0, 5)
-      .toUpperCase()
-  );
-}
-
 const WEAPON_NAMES: Record<string, string> = {
   ak47: 'AK-47',
   aug: 'AUG',

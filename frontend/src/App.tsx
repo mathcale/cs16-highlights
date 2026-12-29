@@ -1,17 +1,29 @@
-import { useEffect } from 'react';
+import { Suspense, useEffect } from 'react';
 
-import { Editor } from './screens/editor';
-import { Tooltips } from './components/Tooltips';
 import { HomeScreen } from './screens/home/HomeScreen';
-import { RenderScreen } from './screens/render/RenderScreen';
+import { lazyScreen } from './ui/lazyScreen';
 
 import { init, useStore } from './store';
+
+const editor = lazyScreen(() => import('./screens/editor').then((m) => m.Editor));
+const render = lazyScreen(() =>
+  import('./screens/render/RenderScreen').then((m) => m.RenderScreen),
+);
+const PRELOAD_DELAY_MS = 200;
 
 export function App() {
   const view = useStore((s) => s.view);
 
   useEffect(() => {
     void init();
+
+    // WebKit has no requestIdleCallback, so the home screen is given a moment to paint.
+    const timer = setTimeout(() => {
+      void editor.preload();
+      void render.preload();
+    }, PRELOAD_DELAY_MS);
+
+    return () => clearTimeout(timer);
   }, []);
 
   useEffect(() => {
@@ -27,12 +39,10 @@ export function App() {
   }, []);
 
   return (
-    <div className="app" data-view={view}>
+    <Suspense fallback={null}>
       {view === 'home' && <HomeScreen />}
-      {view === 'editor' && <Editor />}
-      {view === 'render' && <RenderScreen />}
-
-      <Tooltips />
-    </div>
+      {view === 'editor' && <editor.Screen />}
+      {view === 'render' && <render.Screen />}
+    </Suspense>
   );
 }
