@@ -63,6 +63,8 @@ export type RenderJob = {
   output: string;
   map: string;
   segments: number[];
+  clips: Clip[];
+  preset: string;
   state: JobState;
   progress: RenderProgress | null;
   message: string;
@@ -601,6 +603,19 @@ export function toggleHighlight(h: Highlight, at: number = performance.now()) {
   set({ selectedClipId: id, selectedHighlightId: h.id, cutSelected: false });
 }
 
+/** Puts a highlight in the video unless it is there already, and returns the clip's id. */
+export function addHighlightClip(h: Highlight): string {
+  const id = highlightClipId(h);
+
+  if (!state.clips.some((c) => c.id === id)) {
+    const clip = newClip({ id, start: h.start, end: h.end, label: h.title, source: h.id });
+    changeClips([...state.clips, clip]);
+    set({ selectedClipId: id, selectedHighlightId: h.id, cutSelected: false });
+  }
+
+  return id;
+}
+
 export function addManualClip(duration: number, at: number = performance.now()) {
   if (isDuplicateClick('add-clip', at)) {
     return;
@@ -767,6 +782,8 @@ async function begin(output: string) {
     output,
     map,
     segments: clips.map((c) => c.end - c.start),
+    clips,
+    preset,
     state: 'queued',
     progress: null,
     message: '',

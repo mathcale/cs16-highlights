@@ -1,9 +1,9 @@
 import { useEffect } from 'react';
 
-import { Editor } from './components/Editor';
+import { Editor } from './screens/editor';
 import { Home } from './components/Home';
-import { RenderScreen } from './components/RenderScreen';
 import { Tooltips } from './components/Tooltips';
+import { RenderScreen } from './components/RenderScreen';
 
 import { init, useStore } from './store';
 
