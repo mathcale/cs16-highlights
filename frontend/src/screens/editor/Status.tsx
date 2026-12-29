@@ -11,7 +11,7 @@ import { Bar, DemoName } from './TopBar';
 import { sunken } from '../../theme';
 import { size } from '../../format';
 import { goHome, useStore } from '../../store';
-import { TRIM_HEIGHT, frame, split } from './layout';
+import { TRIM_HEIGHT, frame, listCell, split } from './layout';
 
 function Bone({ w, h = 12 }: { w: number | string; h?: number }) {
   return (
@@ -63,8 +63,7 @@ export function LoadingEditor() {
             display: 'flex',
             flexDirection: 'column',
             minHeight: 0,
-            borderRight: 1,
-            borderColor: 'divider',
+            ...listCell,
           }}
         >
           <Box sx={{ height: 30, display: 'flex', alignItems: 'center', px: 1 }}>
@@ -108,7 +107,7 @@ export function LoadingEditor() {
           sx={{
             display: 'flex',
             flexDirection: 'column',
-            justifyContent: 'center',
+            gridArea: 'view',
             minWidth: 0,
             minHeight: 0,
             containerType: 'size',

@@ -58,10 +58,8 @@ function Kills({ highlight, kills, roomy }: RowProps) {
     <Box
       component="span"
       sx={{
-        flex: 1,
         display: 'flex',
         flexDirection: 'column',
-        justifyContent: 'center',
         my: 0.5,
       }}
     >
@@ -73,9 +71,7 @@ function Kills({ highlight, kills, roomy }: RowProps) {
             display: 'flex',
             alignItems: 'center',
             gap: 1,
-            flex: '1 1 0',
-            minHeight: 22,
-            maxHeight: 40,
+            height: 26,
           }}
         >
           <Typography
@@ -118,7 +114,7 @@ export const HighlightRow = memo(function HighlightRow(props: RowProps) {
       ref={ref}
       data-highlight={h.id}
       sx={{
-        flex: roomy ? '1 1 0' : '1 0 auto',
+        flex: roomy ? 'none' : '1 0 auto',
         minHeight: roomy ? 'auto' : 45,
         display: 'flex',
         borderBottom: 1,

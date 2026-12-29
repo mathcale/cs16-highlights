@@ -24,7 +24,7 @@ export function Viewer({ match }: { match: MatchResult }) {
       sx={{
         display: 'flex',
         flexDirection: 'column',
-        justifyContent: 'center',
+        gridArea: 'view',
         minWidth: 0,
         minHeight: 0,
         containerType: 'size',

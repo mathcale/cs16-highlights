@@ -96,6 +96,7 @@ function Gallery({ clip, next, number }: StripProps) {
               minHeight: 0,
               minWidth: 0,
               p: '3px',
+              pr: { lg: '8px' },
               borderRadius: '2px',
               bgcolor: on ? 'well.row' : 'transparent',
               boxShadow: on ? picked : raised,
@@ -108,7 +109,7 @@ function Gallery({ clip, next, number }: StripProps) {
                 display: 'block',
                 flex: { xs: 1, lg: 'none' },
                 height: { lg: '100%' },
-                width: { xs: '100%', lg: 'calc(100% - 54px)' },
+                width: { xs: '100%', lg: 'calc(100% - 62px)' },
                 minHeight: 0,
               }}
             >

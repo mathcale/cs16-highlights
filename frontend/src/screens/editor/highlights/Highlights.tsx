@@ -9,6 +9,7 @@ import type { MatchResult } from '../../../../bindings/github.com/mathcale/cs16-
 
 import { killsIn } from '../../../ui/kills';
 import { secondsScale } from '../../../ui/scale';
+import { listCell, TALL } from '../layout';
 import { HighlightRow } from './HighlightRow';
 import { NoHighlights } from './NoHighlights';
 
@@ -42,6 +43,7 @@ export function Highlights({ match }: { match: MatchResult }) {
   const numbers = new Map(clips.map((c, i) => [c.id, i]));
   const added = highlights.filter((h) => numbers.has(highlightClipId(h))).length;
   const scale = secondsScale(highlights);
+  const roomy = highlights.length <= ROOMY;
 
   return (
     <Panel
@@ -71,6 +73,15 @@ export function Highlights({ match }: { match: MatchResult }) {
           display: 'flex',
           flexDirection: 'column',
           boxShadow: sunken,
+          // Across the full width, a few detailed rows stand side by side.
+          ...(roomy && {
+            [TALL]: {
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fill, minmax(360px,1fr))',
+              alignContent: 'start',
+              '& > li': { borderRight: 1, borderColor: 'divider' },
+            },
+          }),
         }}
       >
         {rows.map(({ h, kills }) => {
@@ -86,7 +97,7 @@ export function Highlights({ match }: { match: MatchResult }) {
               seconds={clip ? clip.end - clip.start : h.end - h.start}
               selected={!cutSelected && selectedId === h.id}
               scale={scale}
-              roomy={highlights.length <= ROOMY}
+              roomy={roomy}
             />
           );
         })}
@@ -113,8 +124,7 @@ export function Panel({
         flexDirection: 'column',
         minHeight: 0,
         minWidth: 0,
-        borderRight: 1,
-        borderColor: 'divider',
+        ...listCell,
       }}
     >
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, px: 1, height: 30, flex: 'none' }}>
