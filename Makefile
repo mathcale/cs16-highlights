@@ -1,4 +1,4 @@
-.PHONY: build docker-render-image app-dev app-build test test-demos bench lint lint-fix fmt
+.PHONY: build docker-render-image app-dev app-build app-package test coverage test-demos bench lint lint-fix fmt
 
 CS16_DEMO_DIR ?= $(HOME)/.local/share/Steam/steamapps/common/Half-Life/cstrike
 
@@ -14,8 +14,14 @@ app-dev:
 app-build:
 	@wails3 build
 
+app-package:
+	@wails3 package
+
 test:
 	@go test ./...
+
+coverage:
+	@./scripts/coverage.sh
 
 test-demos:
 	@CS16_DEMO_DIR=$(CS16_DEMO_DIR) go test -tags demos -count=1 ./...

@@ -19,6 +19,7 @@ Every agent reads **all files** in `.rules/` before starting any task.
 ```bash
 make test        # unit tests (go test ./...)
 make test-demos  # tests against the real demos in CS16_DEMO_DIR (skipped when unset)
+make coverage    # unit tests with a coverage report, fails below 75% (CI runs this)
 make lint        # golangci-lint
 make bench       # parser benchmarks against CS16_DEMO_DIR
 make app-dev     # run the desktop app with live reload (wails3 dev)

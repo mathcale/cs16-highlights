@@ -2,13 +2,15 @@ name: CI
 
 on:
   push:
+    branches: [main]
   pull_request:
+  workflow_call:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -40,13 +42,22 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            build-essential pkg-config libgtk-4-dev libwebkitgtk-6.0-dev
+            build-essential pkg-config libgtk-4-dev libwebkitgtk-6.0-dev ffmpeg
 
       - name: Build
         run: go build ./...
 
-      - name: Test
-        run: go test ./...
+      # The report is on the run's summary page. It fails when a test fails or coverage is too low.
+      - name: Test and check the coverage
+        shell: bash
+        run: ./scripts/coverage.sh | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: coverage
+          path: coverage.out
+          if-no-files-found: ignore
 
       - name: Lint
         uses: golangci/golangci-lint-action@v9

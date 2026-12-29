@@ -1,6 +1,8 @@
 bin/
+/dist/
 **/tmp/
 coverage.*
+!scripts/coverage.sh
 *.prof
 *.test
 .env
