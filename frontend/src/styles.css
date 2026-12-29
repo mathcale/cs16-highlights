@@ -349,17 +349,6 @@ select.field option {
   white-space: pre-line;
 }
 
-.playground-link {
-  position: fixed;
-  bottom: 0.75rem;
-  left: 50%;
-  z-index: 5;
-  transform: translateX(-50%);
-  color: var(--ink-3);
-  font-size: 0.6875rem;
-  opacity: 0.5;
-}
-
 .toolbar {
   display: flex;
   flex: none;
