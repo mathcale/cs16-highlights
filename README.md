@@ -1,4 +1,4 @@
-# CS 1.6 Highlights
+# <img src="build/appicon.svg" width="36" alt=""> CS 1.6 Highlights
 
 [![CI](https://github.com/mathcale/cs16-highlights/actions/workflows/ci.yml/badge.svg)](https://github.com/mathcale/cs16-highlights/actions/workflows/ci.yml)
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue)](LICENSE)
@@ -65,7 +65,7 @@ AMD computers:
 | Debian 13, Ubuntu 24.04 or newer | `.deb` | `sudo apt install ./cs16hl-app-*.deb` |
 | Fedora | `.rpm` | `sudo dnf install ./cs16hl-app-*.rpm` |
 | Arch | `.pkg.tar.zst` | `sudo pacman -U cs16hl-app-*.pkg.tar.zst` |
-| Other | `.tar.gz` | Unpack it and run `cs16hl-app` |
+| Other | `.tar.gz` | Unpack it and run `./install.sh` |
 
 You also need Counter-Strike 1.6 installed through Steam, and Chromium or Google Chrome to export
 videos. The command line tool, `cs16hl`, is only in the `.tar.gz`.
@@ -107,6 +107,9 @@ go install github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0
 make app-build
 ./bin/cs16hl-app
 ```
+
+To add it to your applications menu, run `make app-install`. It copies the app to `~/.local`, and
+`make app-uninstall` removes it.
 
 ### Configuration
 
@@ -196,7 +199,7 @@ make app-package # deb, rpm and Arch packages in bin/
 | `frontend` | The interface |
 | `pkg/goldsrc` | The demo decoder, which does not depend on the rest |
 | `internal/modules` | Matches, highlights, demo library, clip lists, game files and rendering |
-| `scripts` | Coverage, license and release scripts, used by CI |
+| `scripts` | Installer, and the coverage, license and release scripts CI uses |
 | `.rules` | Architecture, code style, testing and notes on the demo format |
 | `docs/floorplan.html` | An interactive map of the code: download it and open it in a browser |
 

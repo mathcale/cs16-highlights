@@ -1,4 +1,4 @@
-.PHONY: build docker-render-image app-dev app-build app-package test coverage test-demos bench lint lint-fix fmt
+.PHONY: build docker-render-image app-dev app-build app-package app-install app-uninstall test coverage test-demos bench lint lint-fix fmt
 
 CS16_DEMO_DIR ?= $(HOME)/.local/share/Steam/steamapps/common/Half-Life/cstrike
 
@@ -16,6 +16,12 @@ app-build:
 
 app-package:
 	@wails3 package
+
+app-install:
+	@./scripts/install.sh
+
+app-uninstall:
+	@./scripts/install.sh --uninstall
 
 test:
 	@go test ./...

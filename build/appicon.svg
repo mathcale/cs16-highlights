@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <!-- Shapes sit on an 8 unit grid, so the icon stays sharp at 16 pixels. -->
+  <path fill="#23281f" d="M12 0h104a12 12 0 0 1 12 12v104a12 12 0 0 1-12 12H12a12 12 0 0 1-12-12V12A12 12 0 0 1 12 0z"/>
+  <path fill="#7d8a6a" d="M12 0h104a12 12 0 0 1 8.500 3.500L3.500 124.500A12 12 0 0 1 0 116V12A12 12 0 0 1 12 0z"/>
+  <rect x="5" y="5" width="118" height="118" rx="8" fill="#4c5844"/>
+  <path fill="#e6ead9" d="M56 16h16v20H56zM56 92h16v20H56zM16 56h20v16H16zM92 56h20v16H92z"/>
+  <path fill="#c4b550" d="M48 40v48l36-24z"/>
+</svg>

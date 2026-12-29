@@ -1,0 +1,14 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=CS 1.6 Highlights
+GenericName=Highlight Video Maker
+GenericName[pt_BR]=Criador de vídeos de highlights
+Comment=Find and render your Counter-Strike 1.6 highlights
+Comment[pt_BR]=Encontre e renderize seus highlights de Counter-Strike 1.6
+Exec=cs16hl-app
+Icon=dev.mathcale.cs16hl
+Terminal=false
+Categories=AudioVideo;Video;AudioVideoEditing;
+Keywords=counter-strike;cs;demo;dem;clip;frag;video;
+StartupWMClass=cs16hl-app

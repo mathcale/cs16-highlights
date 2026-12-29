@@ -8,7 +8,8 @@ name="cs16-highlights-$version-linux-$(go env GOARCH)"
 
 rm -rf dist
 mkdir -p "dist/$name"
-cp -r bin/cs16hl-app bin/cs16hl bin/licenses LICENSE THIRD_PARTY_NOTICES.md README.md "dist/$name/"
+cp -r bin/cs16hl-app bin/cs16hl bin/licenses LICENSE THIRD_PARTY_NOTICES.md README.md \
+  scripts/install.sh build/appicon.svg build/appicon.png build/linux/dev.mathcale.cs16hl.desktop "dist/$name/"
 tar -C dist -czf "dist/$name.tar.gz" "$name"
 rm -r "dist/$name"
 for ext in deb rpm pkg.tar.zst; do
