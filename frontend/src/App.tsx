@@ -3,7 +3,7 @@ import { useEffect } from 'react';
 import { Editor } from './screens/editor';
 import { Tooltips } from './components/Tooltips';
 import { HomeScreen } from './screens/home/HomeScreen';
-import { RenderScreen } from './components/RenderScreen';
+import { RenderScreen } from './screens/render/RenderScreen';
 
 import { init, useStore } from './store';
 
