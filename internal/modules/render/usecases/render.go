@@ -67,7 +67,8 @@ func (uc *RenderUseCase) Execute(ctx context.Context, in RenderInput) error {
 		return err
 	}
 
-	report(domain.Progress{Stage: domain.StageJoin, Clip: len(job.Clips), Clips: len(job.Clips)})
+	joining := domain.Progress{Stage: domain.StageJoin, Clip: len(job.Clips), Clips: len(job.Clips)}
+	report(joining)
 
 	joined := filepath.Join(work, "joined.mp4")
 
@@ -77,6 +78,11 @@ func (uc *RenderUseCase) Execute(ctx context.Context, in RenderInput) error {
 		Output:      job.Output,
 		GameVolume:  job.GameGain(),
 		Dest:        joined,
+		OnFrame: func(frame, frames int) {
+			p := joining
+			p.Frame, p.Frames = frame, frames
+			report(p)
+		},
 	})
 	if err != nil {
 		return failure(ctx, err, "join clips")

@@ -40,12 +40,20 @@ func (c *Composer) Compose(ctx context.Context, req port.ComposeRequest) error {
 	}
 
 	args := buildArgs(req)
+	if req.OnFrame != nil {
+		args = append(progressArgs(), args...)
+	}
 
 	var stderr bytes.Buffer
 
 	cmd := exec.CommandContext(ctx, c.binary, args...) //nolint:gosec // args are a slice, no shell
 
 	cmd.Stderr = &stderr
+	if req.OnFrame != nil {
+		// A writer, not a pipe: Run drains it before returning, so ffmpeg never blocks.
+		cmd.Stdout = newProgressWriter(req.Output, joinedDuration(req), req.OnFrame)
+	}
+
 	if err := cmd.Run(); err != nil {
 		if ctxErr := ctx.Err(); ctxErr != nil {
 			return ctxErr

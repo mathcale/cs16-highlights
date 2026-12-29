@@ -493,16 +493,33 @@ func (s *ProgressTrackerSuite) TestPercentAndEta() {
 		s.InDelta(0, s.events[0].Percent, 0.001)
 		s.InDelta(captureShare*0.25, s.events[1].Percent, 0.001)
 		s.InDelta(captureShare*0.5, s.events[2].Percent, 0.001)
-		s.InDelta(32.1, s.events[1].EtaSeconds, 0.1)
+		s.InDelta(34.4, s.events[1].EtaSeconds, 0.1)
 		s.InDelta(0, s.events[0].EtaSeconds-etaUnknown, 0.001)
 	})
 
-	s.Run("should report the join stage near the end", func() {
+	s.Run("should move from the capture share to the join share", func() {
 		s.SetupTest()
-		s.track.update(domain.Progress{Stage: domain.StageJoin, Clip: 2, Clips: 2})
 
-		s.Equal("join", s.events[len(s.events)-1].Stage)
-		s.InDelta(joinShare, s.events[len(s.events)-1].Percent, 0.001)
+		for _, frame := range []int{0, 50, 100, 200} {
+			frames := 200
+			if frame == 0 {
+				frames = 0
+			}
+
+			s.track.update(domain.Progress{
+				Stage: domain.StageJoin, Clip: 2, Clips: 2, Frame: frame, Frames: frames,
+			})
+			s.clock = s.clock.Add(progressEvery)
+		}
+
+		s.Require().Len(s.events, 4)
+		s.Equal("join", s.events[0].Stage)
+		s.InDelta(captureShare, s.events[0].Percent, 0.001)
+		s.InDelta(captureShare+(joinShare-captureShare)*0.25, s.events[1].Percent, 0.001)
+		s.InDelta(captureShare+(joinShare-captureShare)*0.5, s.events[2].Percent, 0.001)
+		s.InDelta(joinShare, s.events[3].Percent, 0.001)
+		s.Equal(200, s.events[3].Frame)
+		s.Equal(200, s.events[3].Frames)
 	})
 }
 

@@ -225,9 +225,13 @@ func renderJob(ctx context.Context, job domain.Job, opts renderOptions, stderr i
 	return nil
 }
 
+// printEvery is how many frames apart progress lines are.
+const printEvery = 60
+
 type progressPrinter struct {
-	w    io.Writer
-	last string
+	w          io.Writer
+	last       string
+	joinBucket int
 }
 
 func (p *progressPrinter) update(pr domain.Progress) {
@@ -241,11 +245,22 @@ func (p *progressPrinter) update(pr domain.Progress) {
 		}
 	case domain.StageJoin:
 		line = fmt.Sprintf("join %d clips", pr.Clips)
+		if pr.Frames > 0 {
+			// The join reports irregular frame numbers, so print one line per bucket.
+			bucket := pr.Frame / printEvery
+			if bucket == p.joinBucket && pr.Frame != pr.Frames {
+				return
+			}
+
+			p.joinBucket = bucket
+			line += fmt.Sprintf(" frame %d/%d", pr.Frame, pr.Frames)
+		}
 	case domain.StageDone:
 		return
 	}
 
-	if pr.Frames > 0 && pr.Frame%60 != 0 && pr.Frame != pr.Frames {
+	if pr.Stage == domain.StageCapture && pr.Frames > 0 &&
+		pr.Frame%printEvery != 0 && pr.Frame != pr.Frames {
 		return
 	}
 

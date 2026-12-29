@@ -23,7 +23,7 @@ const (
 	stageQueued = "queued"
 
 	progressEvery  = 100 * time.Millisecond
-	captureShare   = 95.0
+	captureShare   = 90.0
 	joinShare      = 99.0
 	etaMinFraction = 0.01
 	etaUnknown     = -1.0
@@ -311,7 +311,11 @@ func (t *progressTracker) update(p domain.Progress) {
 
 func (t *progressTracker) percent(p domain.Progress) float64 {
 	if p.Stage == domain.StageJoin {
-		return joinShare
+		if p.Frames <= 0 {
+			return captureShare
+		}
+
+		return captureShare + (joinShare-captureShare)*min(1, float64(p.Frame)/float64(p.Frames))
 	}
 
 	before := 0

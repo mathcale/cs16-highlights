@@ -134,3 +134,27 @@ func (s *RenderCLISuite) TestExitCodes() {
 		})
 	}
 }
+
+func (s *RenderCLISuite) TestProgressPrinter() {
+	s.Run("should print the join once per bucket and at the end", func() {
+		var out bytes.Buffer
+
+		printer := &progressPrinter{w: &out}
+
+		for _, frame := range []int{0, 17, 71, 95, 133, 150} {
+			frames := 150
+			if frame == 0 {
+				frames = 0
+			}
+
+			printer.update(domain.Progress{
+				Stage: domain.StageJoin, Clips: 2, Frame: frame, Frames: frames,
+			})
+		}
+
+		s.Equal("join 2 clips\n"+
+			"join 2 clips frame 71/150\n"+
+			"join 2 clips frame 133/150\n"+
+			"join 2 clips frame 150/150\n", out.String())
+	})
+}

@@ -39,6 +39,8 @@ type ComposeRequest struct {
 	Output      domain.Output
 	GameVolume  float64
 	Dest        string
+	// OnFrame, when set, receives the output frames joined so far out of the joined length.
+	OnFrame func(frame, frames int)
 }
 
 type Composer interface {

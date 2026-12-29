@@ -128,6 +128,8 @@ func (s *RenderSuite) TestReportsProgress() {
 			Run(func(args mock.Arguments) {
 				req, _ := args.Get(1).(port.ComposeRequest)
 				s.Require().NoError(os.WriteFile(req.Dest, []byte("j"), 0o600))
+				req.OnFrame(30, 90)
+				req.OnFrame(90, 90)
 			}).Return(nil).Once()
 
 		var got []domain.Progress
@@ -145,6 +147,8 @@ func (s *RenderSuite) TestReportsProgress() {
 			{Stage: domain.StageCapture, Clip: 2, Clips: 2, Frame: 1, Frames: 2},
 			{Stage: domain.StageCapture, Clip: 2, Clips: 2, Frame: 2, Frames: 2},
 			{Stage: domain.StageJoin, Clip: 2, Clips: 2},
+			{Stage: domain.StageJoin, Clip: 2, Clips: 2, Frame: 30, Frames: 90},
+			{Stage: domain.StageJoin, Clip: 2, Clips: 2, Frame: 90, Frames: 90},
 			{Stage: domain.StageDone, Clip: 2, Clips: 2},
 		}, got)
 	})
