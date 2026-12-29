@@ -135,7 +135,7 @@ class PreviewEngine {
   }
 
   private async boot(files: BootFiles) {
-    blockEngineKeys();
+    blockEngineInput(this.canvas);
 
     const xash = new PatchedXash({
       canvas: this.canvas,
@@ -390,36 +390,41 @@ class PreviewEngine {
   }
 }
 
-const KEY_EVENTS = new Set(['keydown', 'keyup', 'keypress']);
-let keysBlocked = false;
+const INPUT_EVENT = /^(key|mouse|wheel|touch|pointer)/;
+let inputBlocked = false;
 
-// SDL registers keydown, keyup and keypress listeners on window through emscripten, whose key
-// handler calls preventDefault on every key the engine reports as handled. Those listeners run
-// before the app's own, so Space, Tab, Escape and the arrows all went dead once the engine had
-// loaded. The engine is driven only through Cmd_ExecuteString and never needs keys, so its key
-// listeners are not registered at all. Only listeners made by the emscripten runtime are
-// dropped (they run through JSEvents); the app's own and React's are passed on untouched.
-function blockEngineKeys() {
-  if (keysBlocked) {
+// SDL registers its input listeners on window, document and the canvas through emscripten, and
+// their handlers call preventDefault on events the engine reports as handled, before the app
+// sees the default action. Key listeners on window left Space, Tab, Escape and the arrows dead.
+// The mouseup listener on document cancelled releases inside an engine-resolution box at the
+// page origin (1280x720), so a range input there kept following the pointer. The engine is
+// driven only through Cmd_ExecuteString, so none of its input listeners are registered. Only
+// listeners made by the emscripten runtime are dropped (they run through JSEvents); the app's
+// own and React's are passed on untouched.
+function blockEngineInput(canvas: HTMLCanvasElement) {
+  if (inputBlocked) {
     return;
   }
 
-  keysBlocked = true;
-  const original = window.addEventListener.bind(window);
+  inputBlocked = true;
 
-  window.addEventListener = ((
-    type: string,
-    listener: EventListenerOrEventListenerObject,
-    options?: boolean | AddEventListenerOptions,
-  ) => {
-    if (KEY_EVENTS.has(type) && typeof listener === 'function' && isEmscripten(listener)) {
-      debugLog('engine key listener blocked', type);
+  for (const target of [window, document, canvas]) {
+    const original = target.addEventListener.bind(target);
 
-      return;
-    }
+    target.addEventListener = (
+      type: string,
+      listener: EventListenerOrEventListenerObject,
+      options?: boolean | AddEventListenerOptions,
+    ) => {
+      if (INPUT_EVENT.test(type) && typeof listener === 'function' && isEmscripten(listener)) {
+        debugLog('engine input listener blocked', type);
 
-    original(type, listener, options);
-  }) as typeof window.addEventListener;
+        return;
+      }
+
+      original(type, listener, options);
+    };
+  }
 }
 
 const isEmscripten = (listener: (...args: never[]) => unknown) =>
