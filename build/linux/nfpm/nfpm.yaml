@@ -6,27 +6,39 @@
 name: "cs16hl-app"
 arch: ${GOARCH}
 platform: "linux"
-version: "0.1.0"
+version: ${VERSION}
 section: "default"
 priority: "extra"
-maintainer: ${GIT_COMMITTER_NAME} <${GIT_COMMITTER_EMAIL}>
+maintainer: "mathcale <mathcale@users.noreply.github.com>"
 description: "Find and render your Counter-Strike 1.6 highlights"
 vendor: "mathcale"
 homepage: "https://github.com/mathcale/cs16-highlights"
+license: "GPL-3.0-only"
 release: "1"
 
 contents:
   - src: "./bin/cs16hl-app"
-    dst: "/usr/local/bin/cs16hl-app"
+    dst: "/usr/bin/cs16hl-app"
   - src: "./build/appicon.png"
     dst: "/usr/share/icons/hicolor/128x128/apps/cs16hl-app.png"
   - src: "./build/linux/cs16hl-app.desktop"
     dst: "/usr/share/applications/cs16hl-app.desktop"
+  - src: "./LICENSE"
+    dst: "/usr/share/licenses/cs16hl-app/LICENSE"
+  - src: "./THIRD_PARTY_NOTICES.md"
+    dst: "/usr/share/licenses/cs16hl-app/THIRD_PARTY_NOTICES.md"
+  - src: "./bin/licenses"
+    dst: "/usr/share/licenses/cs16hl-app/libraries"
+    type: tree
 
 # Default dependencies for the GTK4 + WebKitGTK 6.0 stack (Ubuntu 24.04+ / Debian 13+)
 depends:
   - libgtk-4-1
   - libwebkitgtk-6.0-4
+  - ffmpeg
+
+recommends:
+  - chromium
 
 # Distribution-specific overrides for different package formats
 overrides:
@@ -35,12 +47,14 @@ overrides:
     depends:
       - gtk4
       - webkitgtk6.0
+      - /usr/bin/ffmpeg
 
   # Arch Linux packages
   archlinux:
     depends:
       - gtk4
       - webkitgtk-6.0
+      - ffmpeg
 
 # scripts section to ensure desktop database is updated after install
 scripts:
