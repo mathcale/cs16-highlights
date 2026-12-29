@@ -2,9 +2,8 @@
 
 A desktop app (Wails v3: Go backend, React/TypeScript frontend) that reads Counter-Strike 1.6
 GoldSrc demos (`.dem`), finds a player's highlights, lets the user edit a clip list and renders
-a shareable video. The spikes are done (parser, preview, render). The app is being built:
-Wails v3 with a live preview (the xash-cs-demo WASM engine in the webview) and a render (headless
-Chromium plays the same engine, ffmpeg joins the clips; also runs in Docker).
+a shareable video. It has a live preview (the xash-cs-demo WASM engine in the webview) and a render
+(headless Chromium plays the same engine, ffmpeg joins the clips; also runs in Docker).
 
 Every agent reads **all files** in `.rules/` before starting any task.
 
