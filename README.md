@@ -1,5 +1,8 @@
 # CS 1.6 Highlights
 
+[![CI](https://github.com/mathcale/cs16-highlights/actions/workflows/ci.yml/badge.svg)](https://github.com/mathcale/cs16-highlights/actions/workflows/ci.yml)
+[![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue)](LICENSE)
+
 A Linux desktop app that turns Counter-Strike 1.6 demos (`.dem`) into highlight videos. It reads a
 demo, finds the best moments of a player, lets you trim and arrange them over a live preview of the
 real match, and exports one mp4.
@@ -21,8 +24,8 @@ every demo you edit becomes a project you can come back to.
 ![The home screen: projects on the left, demos in the middle](docs/screenshots/home.png)
 
 **2. Choose the clips.** Highlights are listed by time or by score. Click one to jump to it,
-and the `+` on its left to put it in the video. **Add clip** adds any other moment. Drag the ends of the clip to trim
-it, or type exact times.
+and the `+` on its left to put it in the video. **Add clip** adds any other moment. Drag the ends of
+the clip to trim it, or type exact times.
 
 **3. Arrange the video.** Drag clips in the bottom row to reorder them. Click between two clips to
 choose the transition and see how it looks, with your own clips if you like.
@@ -53,7 +56,7 @@ choose the transition and see how it looks, with your own clips if you like.
 
 ## Install
 
-There are no ready-made packages yet, so you build it yourself.
+There are no published packages yet, so you build it yourself.
 
 ### Dependencies
 
@@ -165,10 +168,12 @@ The app is Go and [Wails](https://v3.wails.io), with an interface in React, Type
 ```bash
 make app-dev     # run the app with live reload
 make test        # unit tests
+make coverage    # unit tests with a coverage report, fails below 75%
 make test-demos  # tests against your own demos, slower
 make bench       # decoder benchmarks against your own demos
 make lint        # needs golangci-lint 2
 make fmt
+make app-package # deb, rpm and Arch packages in bin/
 ```
 
 | Folder | Contents |
@@ -177,12 +182,32 @@ make fmt
 | `frontend` | The interface |
 | `pkg/goldsrc` | The demo decoder, which does not depend on the rest |
 | `internal/modules` | Matches, highlights, demo library, clip lists, game files and rendering |
+| `scripts` | Coverage, license and release scripts, used by CI |
 | `.rules` | Architecture, code style, testing and notes on the demo format |
 | `docs/floorplan.html` | An interactive map of the code: download it and open it in a browser |
 
 Read [.rules](.rules) before changing code. Two variables help when something goes wrong:
 `CS16_DEBUG_LOG=1` prints the app window's console to the terminal, and `CS16HL_DEBUG=1` adds
 details about recording, such as game files that could not be found.
+
+### CI and releases
+
+Every pull request, and every push to `main`, is built, tested and linted. The check fails if a test
+fails or if coverage drops below 75%. The coverage report is on the summary page of the run.
+
+To build a release, push a version tag:
+
+```bash
+git tag v0.1.0
+git push origin v0.1.0
+```
+
+This runs the same checks, builds the deb, rpm and Arch packages and a tar.gz with both programs, and
+puts them in a **draft** release for you to review and publish.
+
+Before you publish one, know that the packages contain the game engine. Its license, GPL-3.0, asks
+whoever distributes it to offer the matching source, and its authors have
+[not published that yet](https://github.com/kreedzcom/xash-cs-demo/blob/main/engine/BUILD.md).
 
 ## Limitations
 
@@ -201,20 +226,27 @@ details about recording, such as game files that could not be found.
 
 ## Next steps
 
-Ideas that follow from the limits above. None is planned or promised.
+- **Windows version.** This is the next thing we will try. The code already compiles for
+  Windows, but it has never been run there, and finding the game and the browser, and packaging the
+  app, are only written for Linux.
 
-- Ready-made packages. Build files for AppImage, deb, rpm and Arch are in `build/linux`, but
-  they still need testing.
+Other ideas, not promised:
+
+- Published packages, once the source of the game engine is available.
 - More export formats, such as vertical video for phones.
 - Automated tests for the interface, which today only has its types and build checked.
 - Testing on other Linux distributions.
 
 ## Credits and license
 
-The preview and the recording depend on [xash-cs-demo](https://github.com/kreedzcom/xash-cs-demo),
-whose engine is GPL-3.0. Parts of the decoder are based on
-[hlviewer.js](https://github.com/skyrim/hlviewer.js) and
-[goldsrc-demo-parser](https://github.com/andreisonfire/goldsrc-demo-parser), both MIT.
+CS 1.6 Highlights is free software under the [GNU General Public License, version 3](LICENSE), the
+same license as the game engine it includes.
 
-This repository has no license yet. No game files are included. Counter-Strike and Half-Life are
-trademarks of Valve Corporation, and this project is not affiliated with Valve.
+The preview and the recording depend on [xash-cs-demo](https://github.com/kreedzcom/xash-cs-demo).
+Parts of the decoder were ported from [hlviewer.js](https://github.com/skyrim/hlviewer.js), and it
+was checked against
+[goldsrc-demo-parser](https://github.com/andreisonfire/goldsrc-demo-parser). See the
+[third-party notices](THIRD_PARTY_NOTICES.md).
+
+No game files are included. Counter-Strike and Half-Life are trademarks of Valve Corporation, and
+this project is not affiliated with Valve.
