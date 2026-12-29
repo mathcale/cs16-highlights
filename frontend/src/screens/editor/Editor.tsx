@@ -17,7 +17,6 @@ export function Editor() {
   const analysis = useStore((s) => s.analysis);
   const matchIndex = useStore((s) => s.matchIndex);
   const clipsError = useStore((s) => s.clipsError);
-  const starting = useStore((s) => s.render.starting);
 
   if (analysis.status === 'loading' || analysis.status === 'idle') {
     return <LoadingEditor />;
@@ -59,7 +58,7 @@ export function Editor() {
   }
 
   return (
-    <Box sx={frame} inert={starting}>
+    <Box sx={frame}>
       <Shortcuts />
       <TopBar matches={matches} match={match} />
       <Notices warnings={analysis.result.warnings} matchWarnings={match.warnings} />

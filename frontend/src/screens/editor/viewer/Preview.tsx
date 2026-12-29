@@ -180,7 +180,7 @@ export const Preview = memo(function Preview({ duration }: { duration: number })
     }
 
     const onKey = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || getState().render.starting) {
+      if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) {
         return;
       }
 

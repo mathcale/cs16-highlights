@@ -32,8 +32,8 @@ export const TRANSITIONS: Transition[] = [
 ];
 
 export const PRESETS = [
-  { id: '1080p60', label: '1080p60 H.264' },
-  { id: '720p60', label: '720p60 H.264' },
+  { id: '1080p60', label: '1080p60 H.264', name: '1080p', detail: '1920 x 1080, 60 fps' },
+  { id: '720p60', label: '720p60 H.264', name: '720p', detail: '1280 x 720, 60 fps' },
 ];
 
 export const TRANSITION_MIN = 0.2;
@@ -694,7 +694,7 @@ export function totalSeconds(clips: Clip[]): number {
   }, 0);
 }
 
-function currentMap(): string {
+export function currentMap(): string {
   const a = state.analysis;
   if (a.status !== 'ready') {
     return '';
@@ -711,6 +711,15 @@ function setRender(patch: Partial<RenderUi>) {
 
 export function dismissNotice() {
   setRender({ notice: '' });
+}
+
+/** The export screen before anything runs: the job is only made once a file is chosen. */
+export function openExport() {
+  if (!state.selectedPath || state.clips.length === 0 || state.render.starting) {
+    return;
+  }
+
+  set({ view: 'render', job: null, render: { starting: false, notice: '' } });
 }
 
 export async function startRender() {
@@ -742,14 +751,21 @@ export async function retryRender() {
     return;
   }
 
-  set({
-    job: { ...job, id: '', state: 'starting', progress: null, message: '', cancelling: false },
-  });
+  const next: RenderJob = {
+    ...job,
+    id: '',
+    preset: state.preset,
+    state: 'starting',
+    progress: null,
+    message: '',
+    cancelling: false,
+  };
+  set({ job: next });
 
   try {
     await begin(job.output);
   } catch (err) {
-    set({ job: { ...job, id: '', state: 'failed', message: message(err), cancelling: false } });
+    set({ job: { ...next, state: 'failed', message: message(err) } });
   }
 }
 
@@ -793,7 +809,7 @@ async function begin(output: string) {
 }
 
 export function backToEditor() {
-  set({ view: 'editor', job: null });
+  set({ view: 'editor', job: null, render: { starting: false, notice: '' } });
 }
 
 export function cancelRender() {

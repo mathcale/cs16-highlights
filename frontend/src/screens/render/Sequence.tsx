@@ -5,69 +5,37 @@ import Typography from '@mui/material/Typography';
 
 import type { KillDTO } from '../../../bindings/github.com/mathcale/cs16-highlights/cmd/cs16hl-app/models';
 
+import { BlockBar } from '../../ui/BlockBar';
 import { transitionMark } from '../../ui/transitions';
 import { collisionOffsets, killsIn } from '../../ui/kills';
 import { Disc, KillMark } from '../../ui/marks';
 import { percent } from '../../ui/scale';
 
 import { length } from '../../format';
-import type { Clip, RenderJob } from '../../store';
+import type { Clip } from '../../store';
 import { sunken } from '../../theme';
 import type { ClipProgress, ClipState } from './progress';
 
 // Above this many clips the blocks get shorter so that the rows still fit the window.
 const COMPACT_OVER = 8;
 
+const blockHeight = (compact: boolean) => (compact ? 80 : 120);
+
 type FaceProps = {
   clip: Clip;
   n: number;
   kills: KillDTO[];
   compact: boolean;
-  rendered: boolean;
 };
 
-/** What a block says, in the colours of one side of the fill edge. */
-const Face = memo(function Face({ clip, n, kills, compact, rendered }: FaceProps) {
+/** What a block says about its clip, above the bar. */
+const Face = memo(function Face({ clip, n, kills, compact }: FaceProps) {
   const offsets = collisionOffsets(kills.map((k) => k.time));
-  const ink = rendered ? 'video.ink' : undefined;
-  const size = compact ? 20 : 28;
 
   return (
-    <Box
-      sx={{
-        height: '100%',
-        display: 'flex',
-        flexDirection: 'column',
-        justifyContent: 'center',
-        gap: compact ? 0.5 : 2,
-        px: compact ? 0.75 : 1.25,
-        overflow: 'hidden',
-        color: ink ?? 'text.primary',
-        bgcolor: rendered ? 'video.main' : 'video.tint',
-      }}
-    >
+    <>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: compact ? 0.75 : 1, minWidth: 0 }}>
-        {rendered ? (
-          <Box
-            component="span"
-            sx={{
-              display: 'grid',
-              placeItems: 'center',
-              flex: 'none',
-              width: size,
-              height: size,
-              borderRadius: '50%',
-              bgcolor: 'video.ink',
-              color: 'video.main',
-              fontWeight: 600,
-              lineHeight: 1,
-            }}
-          >
-            {n}
-          </Box>
-        ) : (
-          <Disc n={n} size={size} />
-        )}
+        <Disc n={n} size={compact ? 20 : 28} />
 
         <Typography
           variant="h2"
@@ -93,13 +61,11 @@ const Face = memo(function Face({ clip, n, kills, compact, rendered }: FaceProps
               offset={offsets[i]}
               height={compact ? 10 : 16}
               headshot={k.headshot}
-              color={ink}
-              headshotColor={ink}
             />
           ))}
         </Box>
       </Box>
-    </Box>
+    </>
   );
 });
 
@@ -118,50 +84,55 @@ function stateLabel(state: ClipState, fill: number): string {
   }
 }
 
-type BlockProps = Omit<FaceProps, 'rendered'> & ClipProgress;
+type BlockProps = FaceProps & {
+  fill: number;
+  /** Absent before the export starts. */
+  state?: ClipState;
+};
 
 const Block = memo(function Block({ fill, state, ...face }: BlockProps) {
   const failed = state === 'failed';
   const current = failed || state === 'rendering';
+  const { compact } = face;
 
   return (
     <Box sx={{ flex: 1, minWidth: 0 }}>
       <Box
         data-state={state}
         sx={{
-          position: 'relative',
-          height: face.compact ? 68 : 144,
-          border: failed ? 2 : 1,
+          height: blockHeight(compact),
+          display: 'flex',
+          flexDirection: 'column',
+          justifyContent: 'space-between',
+          p: compact ? 0.75 : 1.25,
+          border: 1,
           borderColor: failed ? 'error.main' : 'video.main',
+          // A second line drawn inside, so the failed block's content does not move.
+          boxShadow: failed ? 'inset 0 0 0 1px currentColor' : 'none',
+          color: failed ? 'error.main' : 'text.primary',
           borderRadius: '2px',
           overflow: 'hidden',
+          bgcolor: 'video.tint',
         }}
       >
-        {/* Two copies, each clipped to its side, keep the text readable across the edge. */}
-        <Box style={{ clipPath: `inset(0 0 0 ${fill * 100}%)` }} sx={{ height: '100%' }}>
-          <Face {...face} rendered={false} />
+        <Box sx={{ display: 'contents', color: 'text.primary' }}>
+          <Face {...face} />
         </Box>
-
-        <Box
-          aria-hidden
-          style={{ clipPath: `inset(0 ${(1 - fill) * 100}% 0 0)` }}
-          sx={{ position: 'absolute', inset: 0 }}
-        >
-          <Face {...face} rendered />
-        </Box>
+        <BlockBar fill={fill} height={compact ? 16 : 26} />
       </Box>
 
       <Typography
         noWrap
         sx={{
           mt: 0.25,
+          visibility: state ? 'visible' : 'hidden',
           textAlign: 'center',
           fontSize: '0.75rem',
           fontWeight: current ? 600 : 400,
           color: failed ? 'error.main' : current ? 'text.primary' : 'text.secondary',
         }}
       >
-        {stateLabel(state, fill)}
+        {state ? stateLabel(state, fill) : '\u00a0'}
       </Typography>
     </Box>
   );
@@ -184,7 +155,7 @@ const Cut = memo(function Cut({ transition, compact, phase }: CutProps) {
         justifyContent: 'center',
         gap: 0.25,
         width: compact ? 30 : 52,
-        height: compact ? 68 : 144,
+        height: blockHeight(compact),
         mx: compact ? '2px' : '3px',
         border: 1,
         borderRadius: '2px',
@@ -212,23 +183,17 @@ const Cut = memo(function Cut({ transition, compact, phase }: CutProps) {
 });
 
 type SequenceProps = {
-  job: RenderJob;
-  progress: ClipProgress[];
+  clips: Clip[];
+  /** Absent before the export starts. */
+  progress?: ClipProgress[];
+  phase: CutProps['phase'];
   kills: KillDTO[];
 };
 
-/** The video sequence as the progress bar: each block fills with gold as its clip renders. */
-export function Sequence({ job, progress, kills }: SequenceProps) {
-  const { clips } = job;
+/** The video sequence as the progress bar: each block loads as its clip renders. */
+export function Sequence({ clips, progress, phase, kills }: SequenceProps) {
   const compact = clips.length > COMPACT_OVER;
   const basis = compact ? 136 : 180;
-  const phase =
-    job.state === 'done'
-      ? 'done'
-      : job.progress?.stage === 'join' && job.state !== 'failed'
-        ? 'joining'
-        : 'idle';
-
   const clipKills = useMemo(() => clips.map((c) => killsIn(kills, c.start, c.end)), [clips, kills]);
 
   return (
@@ -265,8 +230,8 @@ export function Sequence({ job, progress, kills }: SequenceProps) {
               n={i + 1}
               kills={clipKills[i]}
               compact={compact}
-              fill={progress[i].fill}
-              state={progress[i].state}
+              fill={progress?.[i].fill ?? 0}
+              state={progress?.[i].state}
             />
 
             {!last && <Cut transition={clip.transition} compact={compact} phase={phase} />}

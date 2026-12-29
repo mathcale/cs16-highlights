@@ -18,8 +18,7 @@ export function ownsKeys(target: EventTarget | null): boolean {
 export function useEditorShortcuts() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      const blocked = getState().render.starting;
-      if (blocked || e.defaultPrevented || ownsKeys(e.target)) {
+      if (e.defaultPrevented || ownsKeys(e.target)) {
         return;
       }
 

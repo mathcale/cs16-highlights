@@ -1,29 +1,24 @@
-import { useState } from 'react';
-
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
-import ButtonGroup from '@mui/material/ButtonGroup';
-import Menu from '@mui/material/Menu';
 import MenuItem from '@mui/material/MenuItem';
 import Select from '@mui/material/Select';
 import Typography from '@mui/material/Typography';
 import ArrowBack from '@mui/icons-material/ArrowBack';
-import ArrowDropDown from '@mui/icons-material/ArrowDropDown';
 import Check from '@mui/icons-material/Check';
 import FileUpload from '@mui/icons-material/FileUpload';
 import WarningAmber from '@mui/icons-material/WarningAmber';
 
 import type { MatchResult } from '../../../bindings/github.com/mathcale/cs16-highlights/cmd/cs16hl-app/models';
 
+import { goldButton } from '../../ui/goldButton';
+
 import { clock } from '../../format';
 import {
-  PRESETS,
   fileName,
   goHome,
+  openExport,
   setMatch,
   setPlayer,
-  setPreset,
-  startRender,
   totalSeconds,
   useStore,
 } from '../../store';
@@ -102,18 +97,8 @@ function SaveState() {
   );
 }
 
-/** Export makes the video, so it wears the video's gold. */
-const gold = {
-  bgcolor: 'video.main',
-  color: 'video.ink',
-  '&:hover': { bgcolor: 'video.main', filter: 'brightness(1.08)' },
-};
-
 function Export() {
   const empty = useStore((s) => s.clips.length === 0);
-  const starting = useStore((s) => s.render.starting);
-  const preset = useStore((s) => s.preset);
-  const [anchor, setAnchor] = useState<HTMLElement | null>(null);
 
   return (
     <Box
@@ -121,47 +106,16 @@ function Export() {
       title={empty ? 'Add at least one clip to export' : undefined}
       sx={{ flex: 'none' }}
     >
-      <ButtonGroup
+      <Button
         variant="contained"
         color="primary"
-        disableElevation
-        size="small"
-        disabled={empty || starting}
+        startIcon={<FileUpload />}
+        disabled={empty}
+        onClick={openExport}
+        sx={goldButton}
       >
-        <Button
-          color="primary"
-          startIcon={<FileUpload />}
-          sx={gold}
-          onClick={() => void startRender()}
-        >
-          Export
-        </Button>
-
-        <Button
-          color="primary"
-          aria-label="Output preset"
-          aria-haspopup="menu"
-          onClick={(e) => setAnchor(e.currentTarget)}
-          sx={{ ...gold, px: 0 }}
-        >
-          <ArrowDropDown />
-        </Button>
-      </ButtonGroup>
-
-      <Menu anchorEl={anchor} open={anchor !== null} onClose={() => setAnchor(null)}>
-        {PRESETS.map((p) => (
-          <MenuItem
-            key={p.id}
-            selected={p.id === preset}
-            onClick={() => {
-              setPreset(p.id);
-              setAnchor(null);
-            }}
-          >
-            {p.label}
-          </MenuItem>
-        ))}
-      </Menu>
+        Export
+      </Button>
     </Box>
   );
 }
